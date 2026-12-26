@@ -115,7 +115,7 @@ Windows 上优先使用本机 Segoe UI Emoji 绘制彩色表情，使用 Nirmala
 
 ### 可选模组
 
-在「模组设置」中，已安装的两款 Xaero、Jade 和 JEI 各有独立入口。关闭它们的设置界面会回到 Hyperion。Hyperion 的 JAR 和源码包未捆绑这些第三方模组。
+在「模组设置」中，已安装的两款 Xaero、Jade、JEI 和超分辨率（Super Resolution）各有独立入口。关闭它们的设置界面会回到 Hyperion。Hyperion 的 JAR 和源码包未捆绑这些第三方模组。
 
 | Fabric 26.3 测试版本 | 交互 |
 | --- | --- |
@@ -124,6 +124,7 @@ Windows 上优先使用本机 Segoe UI Emoji 绘制彩色表情，使用 Nirmala
 | Jade 26.3.5 | 「屏幕信息 → 样式 → Jade 信息框」跟随左侧常驻框的圆角、细边与底色浓度，保留 Jade 自己的图标、文字、位置、缩放、进度及淡入淡出。默认顶部居中时自动避开音乐岛和到期提醒。「模组设置 → Jade · 玉」打开原生设置 |
 | JEI 31.24.0.132 | 物品栏与配方页面隐藏 Hyperion 信息组件，保留 JEI 原有搜索、书签和配方交互 |
 | MezzConfig 0.7.6 与 MezzConfig GUI 0.6.6 | 提供 JEI 原生设置页。缺少 GUI 组件时，JEI 入口改为打开已筛选的按键列表 |
+| Super Resolution 0.9.3-alpha.2+vulkan | 「模组设置 → 超分辨率」打开它的原生设置 |
 
 ### VoxLumen 侧栏
 

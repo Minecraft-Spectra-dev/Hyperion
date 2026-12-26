@@ -29,7 +29,7 @@ Hyperion 把常用设置、可拖动的 HUD、现代文字排版和音乐灵动�
 
 **VoxLumen 光追侧栏**适用于 26.4.x。安装 VoxLumen 后，在「模组设置」或原版「视频设置」中打开侧栏。点击模组卡片或侧栏标题旁的星标，即可从「我的收藏」和快捷轮盘直达。左侧分类栏可独立滚动，调色选项随已安装的版本更新。按住 P 对比画面，按 Esc 放弃预览，点击「应用」保存。
 
-可选联动还包括 Xaero’s Minimap、Xaero’s World Map、JEI 和 Jade。请按需另行安装。Hyperion 不捆绑其他模组，也不改动它们的 JAR。
+可选联动还包括 Xaero’s Minimap、Xaero’s World Map、JEI、Jade 和 Super Resolution。请按需另行安装。Hyperion 不捆绑其他模组，也不改动它们的 JAR。
 
 [完整设置与兼容性说明](hyperion/README.md)
 
@@ -45,7 +45,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-25'
 ./hyperion/build.ps1
 ```
 
-生成的模组位于 `hyperion/build/`。也可以直接向构建脚本传入 `-Instance` 和 `-Jdk`。构建时会检查五份语言资源的键和占位符。
+生成的模组位于 `hyperion/build/`。也可以直接向构建脚本传入 `-Instance` 和 `-Jdk`。测试构建可用 `-Version` 指定版本号，它会同时写入文件名和模组元数据。构建时会检查五份语言资源的键和占位符。
 
 ## 隐私
 

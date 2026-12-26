@@ -36,6 +36,12 @@ final class ModScreens {
         var create=type("snownee.jade.gui.HomeConfigScreen").asSubclass(Screen.class).getConstructor(Screen.class);
         return parent->show(create.newInstance(parent));
     }
+    static Catalog.Action superResolution() throws ReflectiveOperationException {
+        var builder=type("io.homo.superresolution.common.gui.ConfigScreenBuilder");
+        var create=builder.getMethod("create");
+        var build=builder.getMethod("buildConfigScreen",Screen.class);
+        return parent->show(build.invoke(create.invoke(null),parent));
+    }
     static Catalog.Action jei() throws ReflectiveOperationException {
         if(!FabricLoader.getInstance().isModLoaded("mezz_config_gui"))return null;
         // Reuse the initialized registry so JEI's key modifiers and GUI plugins remain active.

@@ -581,7 +581,7 @@ public final class PanelScreen extends ClientScreen {
         c.line(24,532,167,1,WHITE,.09f);
         c.icon("dot",34,553,8,MINT);
         c.text("Fabric "+HyperionClient.GAME_VERSION,49,553,15,true,0xdedede);
-        c.bounded("v"+HyperionClient.MOD_VERSION,49,575,14,false,style.sub,145);
+        c.bounded(HyperionClient.VERSION_LABEL,49,575,14,false,style.sub,145);
     }
     private void header(Canvas c,long now){
         String title=tab==KEYS?UiLang.tr("option.keybinds"):query.isBlank()?tabTitle(tab):UiLang.tr("panel.results");

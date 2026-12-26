@@ -31,6 +31,7 @@ final class Catalog {
             case "xaeroworldmap"->"xaero's world map xaero worldmap 世界地图 大地图 全屏地图";
             case "jei"->"just enough items jei 物品 合成表 合成配方 书签 物品栏";
             case VOX->"Vox Lumen 光追 光线追踪 路径追踪 降噪 采样 重建 调试 调色 曝光 色调映射 饱和度 DLSS DLAA ray tracing denoise samples color grading exposure tone mapping";
+            case "super_resolution"->"超分辨率 超分 缩放 放大 帧率 画质 Super Resolution upscaling FSR DLSS SGSR NIS";
             case "jade"->"Jade 玉 方块 实体 目标信息";
             default->"";
         };
@@ -66,14 +67,12 @@ final class Catalog {
                 link(MODS,"mousetweaks","@option.mousetweaks","@option.mousetweaks.hint","pointer",0x97c5ff,s->mc.gui.setScreen(ctor.newInstance(s)));
             }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
         }
+        optional("super_resolution","@option.super_resolution","@option.super_resolution.hint","size",0xb9a6ff,ModScreens::superResolution);
         KeyMapping zoom=HyperionClient.zoom;
         for(var k:opts.keyMappings){
             if("key.wi_zoom.zoom".equals(k.getName())){
                 zoom=k;
                 binding(MODS,k,"@option.zoom","@option.zoom.hint","binoculars",0x6be6c0);
-            }
-            if("key.unlockIME".equals(k.getName())){
-                binding(MODS,k,"@option.ime","@option.ime.hint","languages",0xb9a6ff);
             }
         }
         if(zoom!=null){

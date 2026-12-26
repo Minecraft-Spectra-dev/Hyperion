@@ -15,6 +15,8 @@ public final class HyperionClient implements ClientModInitializer {
     static final String GAME_VERSION=net.minecraft.SharedConstants.getCurrentVersion().name();
     static final String MOD_VERSION=net.fabricmc.loader.api.FabricLoader.getInstance()
         .getModContainer("hyperion").orElseThrow().getMetadata().getVersion().getFriendlyString();
+    /** Named test builds such as master-alpha.4 are shown as they are. */
+    static final String VERSION_LABEL=Character.isDigit(MOD_VERSION.charAt(0))?"v"+MOD_VERSION:MOD_VERSION;
     static KeyMapping open,privacy,layout,zoom;
     static WheelBinding wheel;
     static InfoHud hud;

@@ -129,7 +129,7 @@ public final class HomeMenu {
     private static void draw(Canvas c,String key,float w,float h,float hot){
         switch(key){
             case "brand"->c.wordmark(0,0,w);
-            case "version"->c.bounded("Java Edition    /    v"+HyperionClient.MOD_VERSION,3,h/2,17,false,BODY,w-6);
+            case "version"->c.bounded("Java Edition    /    "+HyperionClient.VERSION_LABEL,3,h/2,17,false,BODY,w-6);
             case "rule"->{c.line(2,6,w-2,2,WHITE,.65f);c.icon("circle",5,7,8,WHITE);}
             case "exit","edit"->{
                 c.sliced("hudBg",0,0,w,h,9,key.equals("exit")&&hot>.4f?0xbe4652:0x111111,.32f+.46f*hot);
