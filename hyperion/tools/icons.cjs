@@ -6,7 +6,7 @@ const lib = path.dirname(require.resolve('lucide-static/package.json'));
 const names = {
   glass: 'droplet', paint: 'paintbrush', opacity: 'blend', moon: 'moon', preview: 'eye',
   blur: 'aperture', motion: 'wind', reset: 'rotate-ccw', check: 'check',
-  plus: 'plus', minus: 'minus', search: 'search', x: 'x', chev: 'chevron-down',
+  plus: 'plus', trash: 'trash-2', minus: 'minus', search: 'search', x: 'x', chev: 'chevron-down',
   gauge:'gauge',potion:'flask-conical',pin:'map-pin',compass:'compass',speedometer:'activity',
   signal:'signal',timer:'timer',align:'align-start-vertical',size:'scaling',pick:'pickaxe',heart:'heart-pulse',
   keyboard:'keyboard',puzzle:'puzzle',next:'chevron-right',back:'arrow-left',gamepad:'gamepad-2',

@@ -21,10 +21,12 @@ final class BackdropPicker {
     private record Request(Screen owner,Runnable failure){}
     private static final Filter media=new Filter("Hyperion","mp4;webm;mov;m4v;mkv;avi;png;jpg;jpeg");
     private static final Filter fonts=new Filter("TrueType / OpenType","ttf;otf;ttc");
+    private static final Filter music=new Filter("OGG Vorbis","ogg");
     private static final SDL_DialogFileCallback callback=SDL_DialogFileCallback.create(BackdropPicker::selected);
     private static volatile Request pending;
     static void open(LayoutScreen screen){open(screen,media,screen::pickerFailed);}
     static void open(FontPickerScreen screen){open(screen,fonts,screen::pickerFailed);}
+    static void open(TitleMusicScreen screen){open(screen,music,screen::pickerFailed);}
     private static void open(Screen owner,Filter filter,Runnable failure){
         if(pending!=null)return;
         pending=new Request(owner,failure);

@@ -48,6 +48,10 @@
 
 视频需要单独安装的 FFmpeg。Hyperion 优先读取 JVM 参数 `-Dhyperion.ffmpeg=绝对路径` 或环境变量 `HYPERION_FFMPEG`，其后查找 PATH 和 Windows 用户级 Python 自带的 imageio-ffmpeg。这里的路径指向可执行文件。更改环境变量后请重新启动启动器。文件失效或解码器缺失时可在编辑器看到提示，可继续用图片或原版全景。模组不下载视频或解码器。
 
+### 标题屏幕背景音乐
+
+在「界面外观 → 布局 → 标题屏幕背景音乐」中，可以逐首开关标题屏幕的音乐，列表读取自游戏当前注册的曲目，包含资源包和其他模组添加的内容。也可以添加或拖入 OGG Vorbis 文件，文件会复制到 `config/hyperion/title_music`；点击左侧垃圾桶两次会删除这份副本，不影响原文件。全部关闭时标题屏幕保持安静。
+
 ## 全局现代文字
 
 本版内置适配 Minecraft 26.3 和 26.4.x 的 **Modern Text Engine**。移植自 ModernUI-MC 提交 `4724428a0be612accbc596025e2620ab3e6522fb`，使用 ModernUI Core 3.13.0 的排版相关源码。无需另装 Modern UI。Hyperion 负责游戏接口、FreeType 字形图集与提交绘制。没有打包 Modern UI 的其他界面或上游 GPU 渲染器。
