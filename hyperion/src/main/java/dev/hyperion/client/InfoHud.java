@@ -264,7 +264,7 @@ final class InfoHud {
         float global=settings.percent("hud_scale")*.01f;
         float stack=EDGE,alerts=EDGE;
         float reserve=0;
-        if(!settings.enabled("detailed")&&!effects.isEmpty())
+        if(settings.enabled("effects")&&!settings.enabled("detailed")&&!effects.isEmpty())
             reserve=(effects.stream().anyMatch(e->!e.getEffect().value().isBeneficial())?52:27)/scale(mc);
         if(right)stack+=reserve;
         for(String key:keys){

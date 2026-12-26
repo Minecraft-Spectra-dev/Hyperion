@@ -871,7 +871,7 @@ public final class PanelScreen extends ClientScreen {
         }catch(IOException|RuntimeException ex){feedback(UiLang.tr("panel.folder_error"),true);}
     }
     @Override public void onFilesDrop(List<java.nio.file.Path> files){
-        if(files.stream().noneMatch(p->p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".lrc")))return;
+        if(files.stream().noneMatch(Lyrics::named))return;
         int count=0;
         for(var file:files)try{if(Lyrics.importFile(file))count++;}
         catch(IOException|RuntimeException ex){feedback(UiLang.tr("panel.import_error"),true);return;}
