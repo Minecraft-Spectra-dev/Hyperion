@@ -94,7 +94,9 @@ final class Catalog {
                     "puzzle",0x80dacc,s->mc.gui.setScreen(Objects.requireNonNull(page.create(s))));
             }catch(LinkageError|RuntimeException e){HyperionClient.report(e);}
         }
-        link(GAME,"video","@option.video","@option.video.hint","view",0x8caaff,s->mc.gui.setScreen(new VideoSettingsScreen(s,mc,opts)));
+        link(GAME,"video","@option.video","@option.video.hint","view",0x8caaff,s->{
+            if(!NativeOptions.press(s,"options.video"))mc.gui.setScreen(new VideoSettingsScreen(s,mc,opts));
+        });
         link(GAME,"sound","@option.sound","@option.sound.hint","volume",0xffc38b,s->mc.gui.setScreen(new SoundOptionsScreen(s,opts)));
         link(GAME,"controls","@option.controls","@option.controls.hint","gamepad",0x91e8ca,s->mc.gui.setScreen(new ControlsScreen(s,opts)));
         link(GAME,"chat","@option.chat","@option.chat.hint","chat",0xbda1ff,s->mc.gui.setScreen(new ChatOptionsScreen(s,opts)));

@@ -19,6 +19,7 @@
     "MenuBackdropMixin",
     "ChordMixin",
     "OptionsRedirectMixin",
+    "FrameTimeMixin",
     "ScrollMixin",
     "ScrollFrameMixin",
     "TipTextAccess",

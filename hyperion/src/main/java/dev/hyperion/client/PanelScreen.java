@@ -26,7 +26,7 @@ public final class PanelScreen extends ClientScreen {
         Section(String label,String... ids){this(label,List.of(ids));}
     }
     private static final Map<Integer,List<Section>> sections=Map.of(
-        HUD,List.of(new Section("group.basic","fps","ping","speed","privacy"),
+        HUD,List.of(new Section("group.basic","fps","fps_extended","ping","speed","privacy"),
             new Section("group.world","coordinates","facing","clock","sunset","biome"),
             new Section("group.style","hud_scale","hud_opacity","hud_right","jade_style")),
         SURVIVAL,List.of(new Section("group.gear","durability","vitals","gear_warn","gear_limit","slot_numbers","unbreaking_factor"),
@@ -255,7 +255,7 @@ public final class PanelScreen extends ClientScreen {
     }
     /** Show the Minecraft page of this panel in place of the vanilla options screen. */
     public static Screen redirect(Screen requested){
-        // The subclass opened by footerAction() is the way to the original screen.
+        if(requested instanceof NativeOptions original)return original.target();
         if(requested==null||requested.getClass()!=OptionsScreen.class)return requested;
         try{
             var panel=new PanelScreen(((OptionsScreen)requested).getLastScreen(),Minecraft.getInstance());
@@ -271,7 +271,7 @@ public final class PanelScreen extends ClientScreen {
     private void footerAction(){
         try{
             if(tab==MODS)catalog.modList.open(this);
-            else minecraft.gui.setScreen(new OptionsScreen(this,minecraft.options){});
+            else NativeOptions.open(this);
         }catch(ReflectiveOperationException|LinkageError|RuntimeException e){
             feedback(UiLang.tr("panel.failed"),true);
             HyperionClient.report(e);
@@ -382,7 +382,7 @@ public final class PanelScreen extends ClientScreen {
             if(t.group==MODS&&t.key.equals("bind."+MODS+".key.wi_zoom.zoom"))return false;
             String keywords=switch(t.group){
                 case HUD,SURVIVAL->"hud 信息显示 "+Tools.keywords(t.key)+" "+switch(t.key){
-                    case "fps"->"帧数 帧速";
+                    case "fps","fps_extended"->"帧数 帧速 平均 最低 average low 1% 0.1%";
                     case "effects"->"药水 药效 buff debuff potion 状态效果";
                     case "detailed"->"效果样式 药水样式 药效样式 倒计时 duration";
                     case "durability"->"物品耐久 工具耐久";

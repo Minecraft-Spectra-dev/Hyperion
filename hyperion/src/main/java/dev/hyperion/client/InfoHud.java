@@ -84,7 +84,11 @@ final class InfoHud {
         boolean privacy=settings.enabled("privacy");
         boolean reveal=!privacy&&!mc.showOnlyReducedInfo();
         float rate=world?mc.level.tickRateManager().tickrate():20;
-        if(settings.enabled("fps"))metric("fps","gauge",Integer.toString(mc.getFps()),"FPS",light);
+        if(settings.enabled("fps")){
+            var stats=settings.enabled("fps_extended")?FrameStats.current():null;
+            metric("fps","gauge",Integer.toString(mc.getFps()),stats==null?"FPS":
+                UiLang.format("hud.fps_extended",stats.average(),stats.low(),stats.lowest()),light);
+        }
         if(world&&reveal){
             if(settings.enabled("portal_coords")){
                 var dim=mc.level.dimension();
@@ -283,7 +287,7 @@ final class InfoHud {
             }
             float fullW=0;
             for(var row:rows)fullW=Math.max(fullW,width(c,row));
-            fullW=Math.min(355,fullW);
+            fullW=Math.min(key.equals("fps")?520:355,fullW);
             float fullH=35*rows.size()-5;
             if(island){fullW=music.width();fullH=68;}
             boolean align=right;
