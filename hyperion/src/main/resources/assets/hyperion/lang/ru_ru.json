@@ -350,6 +350,7 @@
   "hyperion.bind.conflicts": "Конфликты клавиш",
   "hyperion.bind.all": "Все категории",
   "hyperion.bind.vanilla": "В игре",
+  "hyperion.panel.mod_list": "Mod Menu",
   "hyperion.bind.free": "Не назначено",
   "hyperion.hud.privacy_on": "Приватные снимки включены",
   "hyperion.hud.privacy_off": "Приватные снимки выключены",

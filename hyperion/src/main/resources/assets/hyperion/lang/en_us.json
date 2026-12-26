@@ -350,6 +350,7 @@
   "hyperion.bind.conflicts": "Key conflicts",
   "hyperion.bind.all": "All categories",
   "hyperion.bind.vanilla": "Vanilla",
+  "hyperion.panel.mod_list": "Mod Menu",
   "hyperion.bind.free": "Unbound",
   "hyperion.hud.privacy_on": "Screenshot privacy on",
   "hyperion.hud.privacy_off": "Screenshot privacy off",

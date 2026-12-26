@@ -844,6 +844,7 @@
   "hyperion.bind.conflicts": "按键冲突",
   "hyperion.bind.all": "全部分类",
   "hyperion.bind.vanilla": "原版界面",
+  "hyperion.panel.mod_list": "模组列表",
   "hyperion.bind.free": "未绑定",
   "hyperion.hud.privacy_on": "截图隐私模式已开启",
   "hyperion.hud.privacy_off": "截图隐私模式已关闭",

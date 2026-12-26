@@ -331,9 +331,6 @@ final class BindingList {
         c.icon(conflict?"info":"keyboard",257,564,18,conflict?WARM:panel.style.light);
         c.text(c.fit(message,15,false,357),278,564,15,false,conflict?WARM:panel.style.sub);
         c.alpha=saved;
-        boolean over=panel.mouseX>=654&&panel.mouseX<791&&panel.mouseY>=544&&panel.mouseY<584;
-        c.sliced("dockButton",654,544,137,40,11,WHITE,over?.115f:.055f);
-        c.icon("gamepad",679,564,18,panel.style.light);
-        c.text(UiLang.tr("bind.vanilla"),698,564,15,true,BODY);
+        panel.footerButton(c,"gamepad","bind.vanilla");
     }
 }

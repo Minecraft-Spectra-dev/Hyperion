@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.input.*;
 import net.minecraft.network.chat.Component;
 import java.io.IOException;
@@ -252,6 +253,35 @@ public final class PanelScreen extends ClientScreen {
     static boolean segmented(Item item){
         return item.key.equals("glass")||item.key.equals("detailed")||item.key.equals("hud_right");
     }
+    /** Show the Minecraft page of this panel in place of the vanilla options screen. */
+    public static Screen redirect(Screen requested){
+        // The subclass opened by footerAction() is the way to the original screen.
+        if(requested==null||requested.getClass()!=OptionsScreen.class)return requested;
+        try{
+            var panel=new PanelScreen(((OptionsScreen)requested).getLastScreen(),Minecraft.getInstance());
+            panel.tab=GAME;
+            return panel;
+        }catch(RuntimeException|LinkageError e){HyperionClient.report(e);return requested;}
+    }
+    /** Label of the extra footer button on this page, or null. */
+    private String footerLabel(){
+        if(!query.isBlank())return null;
+        return tab==GAME?"bind.vanilla":tab==MODS&&catalog.modList!=null?"panel.mod_list":null;
+    }
+    private void footerAction(){
+        try{
+            if(tab==MODS)catalog.modList.open(this);
+            else minecraft.gui.setScreen(new OptionsScreen(this,minecraft.options){});
+        }catch(ReflectiveOperationException|LinkageError|RuntimeException e){
+            feedback(UiLang.tr("panel.failed"),true);
+            HyperionClient.report(e);
+        }
+    }
+    void footerButton(Canvas c,String icon,String label){
+        c.sliced("dockButton",654,544,137,40,11,WHITE,over(654,544,137,40)?.115f:.055f);
+        c.icon(icon,679,564,18,style.light);
+        c.bounded(UiLang.tr(label),698,564,15,true,BODY,86);
+    }
     @Override protected void init(){
         syncFavorites();
         // Search uses vanilla keyboard, IME, clipboard and selection handling.
@@ -481,6 +511,7 @@ public final class PanelScreen extends ClientScreen {
         if(!outgoing.isEmpty()&&ms(now,switchedAt)>136)outgoing.clear();
         boolean hand=tab==KEYS&&bindings.hover()||subAt(mouseX,mouseY)>=0||layoutAction()&&over(653,544,139,40)
             ||lyricsAction()&&over(500,26,157,40)
+            ||footerLabel()!=null&&over(654,544,137,40)
             ||emptyFavorites()&&over(539,349,136,40);
         if(scope()>=0&&over(245,544,112,40)||over(858,544,112,40)||over(930,25,40,42)||over(804,544,42,40))hand=true;
         for(int i=0;i<rootNav.length;i++){
@@ -912,7 +943,7 @@ public final class PanelScreen extends ClientScreen {
         if(appear>0){
             int ink=error?WARM:MINT;
             c.icon(error?"info":"checked",396,564-(1-appear)*5,19,ink,appear);
-            c.text(c.fit(notice,15,false,layoutAction()||tab==KEYS?228:372),412,564-(1-appear)*5,15,false,ink,appear);
+            c.text(c.fit(notice,15,false,layoutAction()||tab==KEYS||footerLabel()!=null?228:372),412,564-(1-appear)*5,15,false,ink,appear);
         }
         if(layoutAction()){
             boolean hot=over(653,544,139,40);
@@ -921,6 +952,8 @@ public final class PanelScreen extends ClientScreen {
             c.icon("layout",678,564,19,style.bedrock?0x121212:style.light);
             c.bounded(UiLang.tr("layout.edit"),697,564,16,true,style.bedrock?0x121212:style.light,84);
         }
+        String extra=footerLabel();
+        if(extra!=null)footerButton(c,tab==MODS?"puzzle":"gamepad",extra);
         float dy=animations()?doneT*1.5f:0;
         c.draw("close",804,544,42,40,WHITE,.055f+eyeT*.10f);
         c.icon("preview",825,564,21,blend(style.sub,WHITE,eyeT));
@@ -1105,6 +1138,7 @@ public final class PanelScreen extends ClientScreen {
             if(layoutAction()&&inside(mx,my,653,544,139,40)){
                 minecraft.gui.setScreen(new LayoutScreen(this,HyperionClient.hud));return true;
             }
+            if(footerLabel()!=null&&inside(mx,my,654,544,137,40)){footerAction();return true;}
             if(scope()>=0&&inside(mx,my,245,544,112,40)){confirm=true;resetSelected=false;return true;}
             for(int i=0;i<rootNav.length;i++)if(inside(mx,my,18,NAV_Y+i*NAV_STEP,179,NAV_HEIGHT)){select(rootNav[i]);return true;}
             if(limit>0&&inside(mx,my,974,CLIP_TOP,22,437)){

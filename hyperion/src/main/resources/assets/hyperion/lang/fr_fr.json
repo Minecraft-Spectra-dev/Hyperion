@@ -350,6 +350,7 @@
   "hyperion.bind.conflicts": "Conflits de touches",
   "hyperion.bind.all": "Toutes les catégories",
   "hyperion.bind.vanilla": "Jeu de base",
+  "hyperion.panel.mod_list": "Mod Menu",
   "hyperion.bind.free": "Non attribué",
   "hyperion.hud.privacy_on": "Capture privée activée",
   "hyperion.hud.privacy_off": "Capture privée désactivée",

@@ -16,6 +16,8 @@ final class Catalog {
     @FunctionalInterface interface Action { void open(PanelScreen parent) throws ReflectiveOperationException; }
     @FunctionalInterface private interface Resolver { Action get() throws ReflectiveOperationException; }
     final Map<Item,Entry> entries=new LinkedHashMap<>();
+    /** Opens Mod Menu, or null without it. */
+    final Action modList;
     private static final int MINI=0x78debb,WORLD=0x8cbcff,JEI=0xffc17d;
     private boolean optional(String id,String name,String hint,String icon,int color,Resolver resolver){
         if(!FabricLoader.getInstance().isModLoaded(id))return false;
@@ -48,6 +50,10 @@ final class Catalog {
     Catalog(Minecraft mc){
         var loader=FabricLoader.getInstance();
         var opts=mc.options;
+        Action list=null;
+        if(loader.isModLoaded("modmenu"))try{list=ModScreens.modList();}
+        catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
+        modList=list;
         link(APPEARANCE,"font_edit","@option.font_edit","@option.font_edit.hint","font",0x89dbbf,s->mc.gui.setScreen(new DetailScreen(s,false)));
         link(APPEARANCE,"tip_edit","@option.tip_edit","@option.tip_edit.hint","layers",0xffbb7c,s->mc.gui.setScreen(new DetailScreen(s,true)));
         link(APPEARANCE,"home_edit","@option.home_edit","@option.home_edit.hint","home",0x6fe0ba,s->mc.gui.setScreen(new LayoutScreen(s,HyperionClient.hud,true)));
