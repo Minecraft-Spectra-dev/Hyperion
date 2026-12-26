@@ -1204,9 +1204,8 @@ public final class PanelScreen extends ClientScreen {
         int k=e.key();
         if(tab==KEYS&&bindings.capturing())return bindings.press(e);
         if(recording!=null){
-            if(k==KEY_ESCAPE)recording=null;
-            else if(Chords.modifier(k))pendingModifier=k;
-            else bind(recording,k==KEY_DELETE?UNKNOWN:InputConstants.getKey(e),e.modifiers());
+            if(Chords.modifier(k))pendingModifier=k;
+            else bind(recording,k==KEY_ESCAPE||k==KEY_DELETE?UNKNOWN:InputConstants.getKey(e),e.modifiers());
             return true;
         }
         if(peeking()){

@@ -244,9 +244,8 @@ final class BindingList {
     boolean press(KeyEvent e){
         int code=e.key();
         if(recording!=null){
-            if(code==KEY_ESCAPE){recording=null;pendingModifier=-1;}
-            else if(Chords.modifier(code)){pendingModifier=code;pendingBits=Chords.normalize(e.modifiers());}
-            else commit(recording,code==KEY_DELETE?UNKNOWN:InputConstants.getKey(e),e.modifiers(),false);
+            if(Chords.modifier(code)){pendingModifier=code;pendingBits=Chords.normalize(e.modifiers());}
+            else commit(recording,code==KEY_ESCAPE||code==KEY_DELETE?UNKNOWN:InputConstants.getKey(e),e.modifiers(),false);
             return true;
         }
         if(e.hasControlDown()&&code==KEY_TAB)return false;

@@ -103,7 +103,7 @@ Windows 上优先使用本机 Segoe UI Emoji 绘制彩色表情，使用 Nirmala
 | Ctrl+F 或 / | 聚焦搜索框。可输入「跳跃」「世界地图」「鼠标4」、Space、Xaero、JEI Ctrl+F 等，多词以空格分隔 |
 | 全部、冲突、未绑定 | 在搜索结果中继续筛选。冲突会标出与自定义绑定重复的操作，区分 D 和 F3+D |
 | 点击操作行 | 等待键盘或鼠标输入。按住 Ctrl、Shift 或 Alt 再按主键或鼠标键，可叠加修饰键。JEI 保留其自身支持的组合方式 |
-| 等待按键时按 Esc 或 Delete | Esc 取消此次录入，Delete 解除绑定 |
+| 等待按键时按 Esc 或 Delete | 解除绑定 |
 | 单行「重置」 | 恢复该操作的默认键位，包括 JEI 默认组合键 |
 | 方向键、Tab、Shift+Tab | 选中上一项或下一项。按 Enter 开始改键，退格恢复默认，Delete 解除绑定 |
 | Home、End、Page Up、Page Down | 在列表中跳到开头、末尾或翻页 |
