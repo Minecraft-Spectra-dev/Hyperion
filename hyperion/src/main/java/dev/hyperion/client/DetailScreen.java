@@ -13,7 +13,7 @@ import static dev.hyperion.client.Canvas.*;
 import static dev.hyperion.client.Detail.*;
 
 /** Live preview with explicit commit and rollback, shared by typography and tooltips. */
-final class DetailScreen extends ClientScreen {
+final class DetailScreen extends PanelPage {
     private static final Detail[][] TIPS={{TOOLTIPS,CORNER,SHADOW,STRENGTH,SEPARATOR,CENTER,RARITY},
         {TIP_TOP,TIP_BOTTOM,EDGE_TOP,EDGE_BOTTOM,TIP_WIDTH,SPEED,RTL},
         {PAD_X,PAD_Y,MARGIN,FLOW,PERIOD,STROKE}};

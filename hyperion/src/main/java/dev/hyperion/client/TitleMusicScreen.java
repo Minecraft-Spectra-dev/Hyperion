@@ -13,7 +13,7 @@ import static dev.hyperion.client.Canvas.*;
 import static dev.hyperion.client.UiLang.tr;
 
 /** Every change applies and saves at once. */
-final class TitleMusicScreen extends ClientScreen {
+final class TitleMusicScreen extends PanelPage {
     private static final int TOP=101,ROW=58,HEIGHT=406,LEFT=245,RIGHT=957,NAME=LEFT+52,SWITCH=RIGHT-66;
     private final PanelScreen panel;
     private record Row(TitleMusic.Track track,String name,String detail){}
@@ -31,13 +31,18 @@ final class TitleMusicScreen extends ClientScreen {
     TitleMusicScreen(PanelScreen panel){
         super(Component.translatable("hyperion.option.title_music"));
         this.panel=panel;
+        TitleMusic.retry();
         refresh();
     }
     private void refresh(){
         doomed=null;
-        rows=TitleMusic.tracks().stream().map(t->new Row(t,t.name(),t.added()?tr("title_music.added"):t.id().toString())).toList();
+        rows=TitleMusic.tracks().stream().map(t->new Row(t,t.added()?t.file().getFileName().toString():t.name(),t.added()?tr("title_music.added"):t.id().toString())).toList();
         cursor=Math.min(cursor,rows.size()-1);
         goal=Math.clamp(goal,0,max());
+    }
+    private void reload(){
+        boolean silent=rows.stream().noneMatch(r->r.track.active());
+        warning="";TitleMusic.retry();refresh();TitleMusic.changed(silent);
     }
     @Override protected void init(){
         k=Math.min(width/1048f,height/644f);ox=(width-1000*k)/2;oy=(height-596*k)/2;
@@ -75,7 +80,7 @@ final class TitleMusicScreen extends ClientScreen {
     }
     @Override public void tick(){
         if(importing==null||!importing.isDone())return;
-        boolean silent=rows.stream().noneMatch(r->TitleMusic.enabled(r.track));
+        boolean silent=rows.stream().noneMatch(r->r.track.active());
         try{importing.join();}
         catch(RuntimeException e){warning="title_music.import_error";HyperionClient.report(e);}
         importing=null;
@@ -134,7 +139,7 @@ final class TitleMusicScreen extends ClientScreen {
             if(reload)g.requestCursor(CursorTypes.POINTING_HAND);
             c.icon("reset",LEFT+14,564,18,reload?WHITE:accent);
             c.bounded(tr("fonts.refresh"),LEFT+31,564,15,true,BODY,85);
-            long on=rows.stream().filter(r->TitleMusic.enabled(r.track)).count();
+            long on=rows.stream().filter(r->r.track.active()).count();
             String message=!warning.isEmpty()?tr(warning):importing!=null?tr("title_music.importing"):
                 on==0&&!rows.isEmpty()?tr("title_music.silent"):UiLang.format("title_music.count",on,rows.size());
             c.bounded(message,372,564,15,false,warning.isEmpty()?SUB:WARM,455);
@@ -151,8 +156,13 @@ final class TitleMusicScreen extends ClientScreen {
         c.sliced("dockButton",LEFT,top,RIGHT-LEFT,54,12,i==cursor?panel.style.accent:WHITE,i==cursor?.12f:hot?.09f:.045f);
         if(track.added())c.icon("trash",LEFT+27,middle,20,asking?0xff7b83:overBin?WHITE:SUB);
         else c.icon("dot",LEFT+27,middle,8,playing?panel.style.light:SUB);
-        c.bounded(row.name,NAME,top+17,17,true,playing?panel.style.light:on?BODY:SUB,SWITCH-NAME-30);
-        String detail=asking?tr("title_music.confirm"):playing?tr("title_music.playing"):row.detail;
+        boolean usable=track.playable();
+        float room=SWITCH-NAME-30,size=c.fitSize(row.name,17,true,room);
+        String name=c.fit(row.name,size,true,room);
+        int color=!usable?SUB:playing?panel.style.light:on?BODY:SUB;
+        c.text(name,NAME,top+17,size,true,color);
+        if(!usable)c.line(NAME-2,top+17,c.width(name,size,true)+4,1.5f,color,1);
+        String detail=asking?tr("title_music.confirm"):!usable?tr(track.broken()?"title_music.broken":"title_music.no_decoder"):playing?tr("title_music.playing"):row.detail;
         c.bounded(detail,NAME,top+38,13,false,asking?0xff9a9f:SUB,SWITCH-NAME-30);
         float knob=knobs.getOrDefault(track.id(),on?1f:0f);
         knob+=((on?1:0)-knob)*ease;
@@ -181,7 +191,7 @@ final class TitleMusicScreen extends ClientScreen {
             dragBar=true;scrollTo(y);
         }else if(inside(x,y,19,416,180,42))openFolder();
         else if(inside(x,y,19,466,180,42))BackdropPicker.open(this);
-        else if(inside(x,y,LEFT,543,118,42)){warning="";refresh();}
+        else if(inside(x,y,LEFT,543,118,42))reload();
         else if(inside(x,y,844,543,126,42))onClose();
         return true;
     }
@@ -198,7 +208,7 @@ final class TitleMusicScreen extends ClientScreen {
         switch(e.key()){
             case KEY_ESCAPE->{if(doomed!=null)doomed=null;else onClose();}
             case KEY_RETURN,KEY_NUMPADENTER->onClose();
-            case KEY_F5->{warning="";refresh();}
+            case KEY_F5->reload();
             case KEY_UP,KEY_DOWN->{
                 if(rows.isEmpty())break;
                 doomed=null;

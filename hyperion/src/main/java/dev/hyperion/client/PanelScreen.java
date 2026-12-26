@@ -15,7 +15,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import static com.mojang.blaze3d.platform.InputConstants.*;
 import static dev.hyperion.client.Canvas.*;
 
-public final class PanelScreen extends ClientScreen {
+public final class PanelScreen extends PanelPage {
     static final int HOME=0, APPEARANCE=Appearance.TAB, MODS=7, HUD=HudSettings.TAB, KEYS=9, GAME=11;
     static final int SAVED=12, SURVIVAL=Tools.SURVIVAL, MUSIC=Tools.MUSIC, ASSIST=Tools.ASSIST;
     static final String[] tabs={"nav.back",null,null,null,null,null,"nav.look","nav.mods","nav.hud","nav.keys",null,"nav.game","nav.saved","nav.survival","nav.music","nav.assist"};
@@ -467,17 +467,19 @@ public final class PanelScreen extends ClientScreen {
         return bezier((ms(now,switchedAt)-56-Math.min(i/2,2)*15)/188);
     }
     @Override void drawBackground(GuiGraphicsExtractor g,int mx,int my,float delta){
-        if(minecraft.level==null)panorama(g,delta);
         long now=System.nanoTime();
         float elapsed=Math.clamp((now-lastFrame)*1e-9f,0f,.1f);
         peekT=animations()?clamp(peekT+(peeking()?9:-6)*elapsed):(peeking()?1:0);
         boolean previewGamma=adjustingGamma()&&minecraft.level!=null;
         gammaFocus=animations()?clamp(gammaFocus+(previewGamma?8:-7)*elapsed):(previewGamma?1:0);
-        if(appearance.enabled("blur")&&peekT<.45f&&gammaFocus<.45f)extractBlurredBackground(g);
+        super.drawBackground(g,mx,my,delta);
+    }
+    @Override boolean blurred(){return super.blurred()&&peekT<.45f&&gammaFocus<.45f;}
+    @Override int dimming(){return preview("dimming");}
+    @Override float backdrop(){
+        long now=System.nanoTime();
         float a=animations()?(closing?1-smooth(ms(now,closingAt)/155):out(ms(now,opened)/240)):1;
-        a*=(1-smooth(peekT))*(1-smooth(gammaFocus));
-        int dim=preview("dimming");
-        if(dim>0)g.fill(0,0,width,height,(Math.round(255*a*dim/100f)<<24)|0x060606);
+        return a*(1-smooth(peekT))*(1-smooth(gammaFocus));
     }
     @Override void drawPage(GuiGraphicsExtractor g,int mx,int my){
         long now=System.nanoTime();

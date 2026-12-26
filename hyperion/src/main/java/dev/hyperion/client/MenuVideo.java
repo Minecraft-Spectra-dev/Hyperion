@@ -43,7 +43,7 @@ final class MenuVideo implements AutoCloseable {
         latest.set(null);
     }
 
-    private static Path executable()throws MissingDecoder{
+    static Path executable()throws MissingDecoder{
         String override=System.getProperty("hyperion.ffmpeg",System.getenv("HYPERION_FFMPEG"));
         if(override!=null&&!override.isBlank()){
             try{
@@ -53,7 +53,9 @@ final class MenuVideo implements AutoCloseable {
             throw new MissingDecoder();
         }
         boolean windows=File.separatorChar=='\\';
-        for(String dir:System.getenv().getOrDefault("PATH","").split(File.pathSeparator)){
+        // On Windows this is usually spelled "Path". Only getenv(name) ignores case, the map does not.
+        String search=System.getenv("PATH");
+        for(String dir:(search==null?"":search).split(File.pathSeparator)){
             try{
                 Path p=Path.of(dir.replace("\"","")).resolve(windows?"ffmpeg.exe":"ffmpeg");
                 if(p.isAbsolute()&&Files.isRegularFile(p)&&Files.isExecutable(p))return p;

@@ -60,7 +60,7 @@ final class Appearance {
             case "mini_style" -> "xaero minimap 小地图 边框 样式";
             case "atlas_style" -> "xaero world map 世界地图 大地图 样式";
             case "custom_home","home_edit" -> "首页 主界面 主页面 主菜单 拖动 壁纸 背景图片 视频背景 动态壁纸 home title wallpaper video mp4 webm";
-            case "title_music" -> "主菜单 主页 音乐 背景音乐 歌曲 添加 ogg bgm menu music soundtrack";
+            case "title_music" -> "主菜单 主页 音乐 背景音乐 歌曲 添加 ogg mp3 m4a mp4 flac wav bgm menu music soundtrack";
             case "bedrock" -> "基岩版 预设 bedrock preset";
             default -> "";
         };
