@@ -34,6 +34,9 @@ public final class HyperionClient implements ClientModInitializer {
         layout=registerKey("layout",InputConstants.UNKNOWN.getValue());
         if(!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("wi_zoom"))
             zoom=registerKey("zoom",InputConstants.UNKNOWN.getValue());
+        ClientLifecycleEvents.CLIENT_STARTED.register(mc->{
+            try{preferences.migrateOptions();}catch(java.io.IOException|RuntimeException e){report(e);}
+        });
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc->MenuBackdrop.invalidate());
         ClientTickEvents.END_CLIENT_TICK.register(mc->{
             MenuBackdrop.tick(mc);

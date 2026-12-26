@@ -3,7 +3,7 @@ package dev.hyperion.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.OptionsRenderState;
 
-/** Sample panel drafts on the client thread. Never change the player's OptionInstances. */
+/** Sample panel drafts on the client thread. The gamma override never changes the player's own setting. */
 public final class GameAssist {
     private GameAssist(){}
     private static int gamma=-1;
@@ -13,8 +13,6 @@ public final class GameAssist {
         return a!=null&&a.enabled(key);
     }
     public static void extract(OptionsRenderState options){
-        if(enabled("no_view_bob"))options.bobView=false;
-        if(enabled("no_damage_tilt"))options.damageTiltStrength=0;
         gamma=Minecraft.getInstance().gui.screen() instanceof PanelScreen panel&&panel.adjustingGamma()
             ?panel.draft:enabled("gamma_override")?HyperionClient.preferences.percent("gamma_percent"):-1;
     }
