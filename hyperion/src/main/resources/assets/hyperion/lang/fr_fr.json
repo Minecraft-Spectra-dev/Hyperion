@@ -237,7 +237,7 @@
   "hyperion.option.zoom": "WI Zoom",
   "hyperion.option.zoom.hint": "Maintenir pour zoomer",
   "hyperion.option.super_resolution": "Super Resolution",
-  "hyperion.option.super_resolution.hint": "Échelle de rendu et suréchantillonnage",
+  "hyperion.option.super_resolution.hint": "Paramètres de Super Resolution",
   "hyperion.nav.back": "Retour",
   "hyperion.nav.look": "Interface",
   "hyperion.nav.mods": "Mods",

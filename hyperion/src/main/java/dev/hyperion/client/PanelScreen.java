@@ -354,9 +354,9 @@ public final class PanelScreen extends ClientScreen {
                 case HUD,SURVIVAL->"hud 信息显示 "+Tools.keywords(t.key)+" "+switch(t.key){
                     case "fps"->"帧数 帧速";
                     case "effects"->"药水 药效 buff debuff potion 状态效果";
-                    case "detailed"->"效果样式 药水样式 倒计时 duration";
+                    case "detailed"->"效果样式 药水样式 药效样式 倒计时 duration";
                     case "durability"->"物品耐久 工具耐久";
-                    case "effect_limit"->"剩余时间 药水 药效到期";
+                    case "effect_limit"->"剩余时间 药水 药效到期 状态效果到期";
                     case "gear_limit"->"剩余耐久 装备";
                     case "coordinates"->"位置 坐标 xyz";
                     case "jade_style"->"玉 Jade 方块信息框 框体 HUD 边框 overlay";

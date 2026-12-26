@@ -67,7 +67,7 @@ final class Catalog {
                 link(MODS,"mousetweaks","@option.mousetweaks","@option.mousetweaks.hint","pointer",0x97c5ff,s->mc.gui.setScreen(ctor.newInstance(s)));
             }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
         }
-        optional("super_resolution","@option.super_resolution","@option.super_resolution.hint","size",0xb9a6ff,ModScreens::superResolution);
+        optional("super_resolution","@option.super_resolution","@option.super_resolution.hint","gauge",0xb9a6ff,ModScreens::superResolution);
         KeyMapping zoom=HyperionClient.zoom;
         for(var k:opts.keyMappings){
             if("key.wi_zoom.zoom".equals(k.getName())){

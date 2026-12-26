@@ -237,7 +237,7 @@
   "hyperion.option.zoom": "WI Zoom",
   "hyperion.option.zoom.hint": "Удерживать для приближения",
   "hyperion.option.super_resolution": "Super Resolution",
-  "hyperion.option.super_resolution.hint": "Масштаб рендеринга и апскейлинг",
+  "hyperion.option.super_resolution.hint": "Настройки Super Resolution",
   "hyperion.nav.back": "Назад",
   "hyperion.nav.look": "Интерфейс",
   "hyperion.nav.mods": "Моды",
