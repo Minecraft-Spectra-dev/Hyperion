@@ -22,6 +22,7 @@
     "FrameTimeMixin",
     "TitleMusicMixin",
     "TitleStreamMixin",
+    "TitlePauseMixin",
     "NowPlayingMixin",
     "ScrollMixin",
     "ScrollFrameMixin",

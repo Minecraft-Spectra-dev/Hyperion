@@ -6,6 +6,7 @@ import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.sounds.*;
 import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.Music;
 import net.minecraft.sounds.Musics;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.ConstantFloat;
@@ -126,10 +127,24 @@ public final class TitleMusic {
         if(!enabled.isEmpty())music.startPlaying(Musics.MENU);
     }
 
+    private static long started;
+    /**
+     * The game waits up to 30 seconds between title tracks. With a single one that sounds like it
+     * has stopped, so repeat it at once. Returns ticks, or -1 to keep the usual pause.
+     */
+    public static int pause(Music music){
+        try{
+            if(HyperionClient.preferences==null||music==null||!music.sound().value().location().equals(event()))return -1;
+            if(tracks().stream().filter(Track::active).count()!=1)return -1;
+            // Music that ends as soon as it starts, for example when muted, must not restart every tick.
+            return System.nanoTime()-started<1_000_000_000L?100:0;
+        }catch(RuntimeException|LinkageError e){HyperionClient.report(e);return -1;}
+    }
     /** Called whenever a music instance has drawn its sound. */
     public static Sound choose(Identifier event,Sound drawn,RandomSource random){
         try{
             if(HyperionClient.preferences==null||!event.equals(event()))return drawn;
+            started=System.nanoTime();
             var all=tracks();
             var enabled=all.stream().filter(Track::active).toList();
             if(all.isEmpty()||enabled.size()==all.size()&&all.stream().noneMatch(Track::added))return drawn;

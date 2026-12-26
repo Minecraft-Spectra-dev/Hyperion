@@ -2,7 +2,7 @@ package dev.hyperion.client;
 
 import java.nio.ByteBuffer;
 import java.nio.file.*;
-import java.util.List;
+import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import org.lwjgl.sdl.*;
@@ -24,15 +24,15 @@ final class BackdropPicker {
     private static final Filter music=new Filter("Audio / Video",String.join(";",TitleMusic.TYPES));
     private static final SDL_DialogFileCallback callback=SDL_DialogFileCallback.create(BackdropPicker::selected);
     private static volatile Request pending;
-    static void open(LayoutScreen screen){open(screen,media,screen::pickerFailed);}
-    static void open(FontPickerScreen screen){open(screen,fonts,screen::pickerFailed);}
-    static void open(TitleMusicScreen screen){open(screen,music,screen::pickerFailed);}
-    private static void open(Screen owner,Filter filter,Runnable failure){
+    static void open(LayoutScreen screen){open(screen,media,false,screen::pickerFailed);}
+    static void open(FontPickerScreen screen){open(screen,fonts,false,screen::pickerFailed);}
+    static void open(TitleMusicScreen screen){open(screen,music,true,screen::pickerFailed);}
+    private static void open(Screen owner,Filter filter,boolean many,Runnable failure){
         if(pending!=null)return;
         pending=new Request(owner,failure);
         try{
             long window=Minecraft.getInstance().getWindow().handle();
-            SDLDialog.SDL_ShowOpenFileDialog(callback,NULL,window,filter.data,(ByteBuffer)null,false);
+            SDLDialog.SDL_ShowOpenFileDialog(callback,NULL,window,filter.data,(ByteBuffer)null,many);
         }catch(RuntimeException|LinkageError failed){
             pending=null;failure.run();
         }
@@ -40,15 +40,16 @@ final class BackdropPicker {
     private static void selected(long data,long files,int filter){
         var request=pending;
         if(request==null)return;
-        long first=files==NULL?NULL:memGetAddress(files);
-        String filename=first==NULL?null:memUTF8(first);
+        // A null-terminated array, only valid during this call.
+        var names=new ArrayList<String>();
+        if(files!=NULL)for(long at=files,name;(name=memGetAddress(at))!=NULL;at+=org.lwjgl.system.Pointer.POINTER_SIZE)names.add(memUTF8(name));
         var mc=Minecraft.getInstance();
         mc.execute(()->{
             pending=null;
             if(mc.gui.screen()!=request.owner)return;
             if(files==NULL){request.failure.run();return;}
-            if(filename==null)return; // cancelled
-            try{request.owner.onFilesDrop(List.of(Path.of(filename)));}
+            if(names.isEmpty())return; // cancelled
+            try{request.owner.onFilesDrop(names.stream().map(Path::of).toList());}
             catch(InvalidPathException ignored){request.failure.run();}
         });
     }
