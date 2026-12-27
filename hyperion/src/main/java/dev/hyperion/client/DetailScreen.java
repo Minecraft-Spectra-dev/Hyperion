@@ -69,7 +69,7 @@ final class DetailScreen extends PanelPage {
         };
     }
     @Override void drawPage(GuiGraphicsExtractor g,int mx,int my){
-        var c=new Canvas(g,font);ModernText.beginFrame();
+        var c=new Canvas(g,font);
         float x=(mx-ox)/k,y=(my-oy)/k;
         int accent=parent.style.light,fill=parent.style.fill;
         c.translate(ox,oy);g.pose().scale(k);

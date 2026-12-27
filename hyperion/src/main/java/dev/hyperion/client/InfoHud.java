@@ -401,7 +401,6 @@ final class InfoHud {
                 ||XaeroHud.coversHud(mc.gui.screen()))return;
         float k=scale(mc),w=g.guiWidth()/k,h=g.guiHeight()/k;
         var c=new Canvas(g,mc.font);
-        ModernText.beginFrame();
         g.pose().pushMatrix();
         try{
             g.pose().scale(k);

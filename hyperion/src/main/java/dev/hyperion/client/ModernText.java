@@ -142,7 +142,8 @@ final class ModernText {
     static boolean active(){
         return !failed&&HyperionClient.preferences!=null&&HyperionClient.preferences.enabled("modern_text");
     }
-    static void beginFrame(){frame++;}
+    /** Until the collected interface has been drawn, no page that it uses may be recycled. */
+    static void rendered(){frame++;}
     static void flush(){
         for(int i=0;i<pages.size();++i)pages.get(i).uploadDirty();
     }

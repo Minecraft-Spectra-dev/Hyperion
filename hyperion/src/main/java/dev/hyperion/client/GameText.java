@@ -88,6 +88,8 @@ public final class GameText implements GlyphSource {
     private static final long RECYCLE_INTERVAL=30_000_000_000L;
     private static long recycled=System.nanoTime()-RECYCLE_INTERVAL;
     static void invalidate(){refresh=true;}
+    /** The game has drawn everything that was collected for this frame. */
+    public static void rendered(){ModernText.rendered();}
     public static void close(){
         for(var page:pages)page.release();
         pages.clear();views.clear();TypeAtlas.clear();

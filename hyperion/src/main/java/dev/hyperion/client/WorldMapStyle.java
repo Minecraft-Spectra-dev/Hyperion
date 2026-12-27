@@ -34,7 +34,6 @@ public final class WorldMapStyle {
     public static void begin(){
         header.clear();status.clear();
         collecting=XaeroHud.atlas()&&Minecraft.getInstance().gui.screen() instanceof Controls;
-        if(collecting)ModernText.beginFrame();
     }
     public static boolean label(GuiGraphicsExtractor g,Component text,int x,int y,int color){
         if(!collecting||text==null||x!=g.guiWidth()/2)return false;

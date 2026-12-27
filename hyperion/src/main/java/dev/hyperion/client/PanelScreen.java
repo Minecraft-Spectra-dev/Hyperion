@@ -569,7 +569,6 @@ public final class PanelScreen extends PanelPage {
                 (!query.isEmpty()&&over(SEARCH_X+201,SEARCH_Y,41,42)))
                 g.requestCursor(CursorTypes.POINTING_HAND);
         }
-        ModernText.beginFrame();
         var c=new Canvas(g,font);
         c.alpha=open*(1-smooth(gammaFocus));
         c.translate(originX,originY);

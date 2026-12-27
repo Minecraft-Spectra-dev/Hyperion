@@ -2,6 +2,7 @@ package dev.hyperion.client.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.*;
+import dev.hyperion.client.GameText;
 import dev.hyperion.client.ShotPrivacy;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -19,6 +20,7 @@ abstract class ShotFrameMixin {
         var mc=(Minecraft)(Object)this;
         ShotPrivacy.extracted(mc);
         original.call(renderer);
+        GameText.rendered();
         ShotPrivacy.rendered(mc);
     }
 }

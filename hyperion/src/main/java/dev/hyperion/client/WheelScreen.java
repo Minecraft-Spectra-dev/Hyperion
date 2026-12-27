@@ -40,7 +40,6 @@ final class WheelScreen extends ClientScreen {
         return Math.floorMod((int)Math.round(angle*count()/(2*Math.PI)),count());
     }
     @Override void drawPage(GuiGraphicsExtractor g,int mx,int my){
-        ModernText.beginFrame();
         long now=System.nanoTime();
         boolean motion=panel.appearance.enabled("motion");
         float dt=Math.clamp((now-last)*1e-9f,0,.1f);last=now;

@@ -114,7 +114,7 @@ final class TitleMusicScreen extends PanelPage {
         if(Math.abs(goal-scroll)<.05f)scroll=goal;
         float x=(mx-ox)/k,y=(my-oy)/k;
         int accent=panel.style.light,over=rowAt(x,y);
-        ModernText.beginFrame();var c=new Canvas(g,font);
+        var c=new Canvas(g,font);
         c.translate(ox,oy);g.pose().scale(k);
         try{
             panel.style.shell(c);c.wordmark(20,25,175);

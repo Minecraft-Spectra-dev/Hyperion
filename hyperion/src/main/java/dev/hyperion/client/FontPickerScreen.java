@@ -213,7 +213,7 @@ final class FontPickerScreen extends PanelPage {
         if(hover!=over){hover=over;hoverAlpha=0;}
         hoverAlpha+=(1-hoverAlpha)*ease;
         int accent=panel.style.light,fill=panel.style.fill;
-        ModernText.beginFrame();var c=new Canvas(g,font);
+        var c=new Canvas(g,font);
         c.translate(ox,oy);g.pose().scale(k);
         try{
             panel.style.shell(c);c.wordmark(20,25,175);
