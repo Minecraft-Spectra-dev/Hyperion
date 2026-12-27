@@ -1,6 +1,7 @@
 #requires -Version 7.0
-param([string]$Instance=$env:HYPERION_INSTANCE,[string]$Jdk=$env:JAVA_HOME)
+param([string]$Instance=$env:HYPERION_INSTANCE,[string]$Jdk=$env:JAVA_HOME,[string]$Version)
 $ErrorActionPreference='Stop'
+if($Version -and $Version -notmatch '^[0-9A-Za-z][0-9A-Za-z.-]*$'){throw "Invalid version: $Version"}
 . "$PSScriptRoot/environment.ps1"
 $Instance=Resolve-HyperionInstance $Instance
 $Jdk=Resolve-HyperionJdk $Jdk
@@ -58,6 +59,7 @@ $src=(Get-ChildItem -LiteralPath "$PSScriptRoot/src/main/java","$PSScriptRoot/sr
 if($LASTEXITCODE){throw "Compile failed"}
 Copy-Item "$PSScriptRoot\src\main\resources\*" -Destination $out -Recurse -Force
 $mod=Get-Content -Raw -LiteralPath "$out/fabric.mod.json" | ConvertFrom-Json
+if($Version){$mod.version=$Version}
 if($target -eq '26.3'){
     $mod.depends.minecraft='26.3'
 }else{

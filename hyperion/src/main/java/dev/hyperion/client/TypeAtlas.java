@@ -41,10 +41,13 @@ final class TypeAtlas extends AtlasTexture {
     static boolean owns(GpuTextureView v){return views.contains(v);}
     static int count(){return tiles.size();}
     static int pageCount(){return pages.size();}
-    static boolean exhausted(){return tiles.size()>=16384||pages.size()>=48;}
+    private static int refusals;
+    /** Glyphs turned away for lack of space since the last clear. Blank glyphs do not count. */
+    static int refusals(){return refusals;}
+    private static Tile refuse(){refusals++;return null;}
     static void clear(){
         for(var p:pages)ClientTexture.release(p.id);
-        pages.clear();views.clear();tiles.clear();
+        pages.clear();views.clear();tiles.clear();refusals=0;
         staging=new int[0];bytes=null;ints=null;
     }
     private int allocate(int w,int h){
@@ -78,7 +81,8 @@ final class TypeAtlas extends AtlasTexture {
     private static Tile lookup(Key key){
         var found=tiles.get(key);
         if(found!=null||tiles.containsKey(key))return found;
-        if(!RenderSystem.isOnRenderThread()||tiles.size()>=16384)return null;
+        if(!RenderSystem.isOnRenderThread())return null;
+        if(tiles.size()>=16384)return refuse();
         var data=key.face instanceof NativeType.Face ft
             ?ft.render(key.glyph,key.px,key.bold,key.italic,key.emoji,key.sdf)
             :((EngineFace)key.face).raster(key.glyph,key.px);
@@ -92,7 +96,7 @@ final class TypeAtlas extends AtlasTexture {
             if(slot>=0)break;
         }
         if(slot<0){
-            if(pages.size()>=48)return null;
+            if(pages.size()>=48)return refuse();
             page=new TypeAtlas();pages.add(page);slot=page.allocate(w,h);
         }
         int x=slot%SIDE,y=slot/SIDE;

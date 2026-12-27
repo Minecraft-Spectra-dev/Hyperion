@@ -44,18 +44,20 @@ public final class Chords {
     }
     static void assign(KeyMapping key,InputConstants.Key binding,int modifiers){
         int bits=binding.equals(UNKNOWN)?0:normalize(modifiers);
+        bindings.remove(key); // The caller saves once, so setKey must not reach clear().
         key.setKey(binding);
         key.setDown(false);
         while(key.consumeClick()){}
         if(bits!=0)bindings.put(key,bits);
-        else bindings.remove(key);
         HyperionClient.preferences.extraValue("chord."+key.getName(),bits==0?null:bits+"|"+key.saveString());
         rebuild();
     }
+    /** Another screen changed the key. Save now, or the old chord returns after a restart. */
     public static void clear(KeyMapping k){
         if(!loaded||bindings.remove(k)==null)return;
         HyperionClient.preferences.extraValue("chord."+k.getName(),null);
         rebuild();
+        try{HyperionClient.preferences.save();}catch(java.io.IOException e){HyperionClient.report(e);}
     }
     private static int held(){
         return (isKeyDown(KEY_LCONTROL)||isKeyDown(KEY_RCONTROL)?1:0)

@@ -6,7 +6,7 @@ import dev.hyperion.client.PanelScreen.Item;
 final class HudSettings {
     static final int TAB=8;
     static final Map<String,Object> defaults=Map.ofEntries(
-        Map.entry("fps",true),Map.entry("effects",true),Map.entry("coordinates",false),
+        Map.entry("fps",true),Map.entry("fps_extended",false),Map.entry("effects",true),Map.entry("coordinates",false),
         Map.entry("facing",false),Map.entry("speed",false),Map.entry("ping",false),
         Map.entry("detailed",true),Map.entry("hud_right",false),Map.entry("hud_scale",100),
         Map.entry("hud_opacity",70),Map.entry("durability",false),Map.entry("vitals",false),
@@ -27,7 +27,8 @@ final class HudSettings {
         new Item("clock",TAB,"@option.clock","@option.clock.hint"),
         new Item("sunset",TAB,"@option.sunset","@option.sunset.hint"),
         new Item("biome",TAB,"@option.biome","@option.biome.hint"),
-        new Item("jade_style",TAB,"@option.jade_style","@option.jade_style.hint"));
+        new Item("jade_style",TAB,"@option.jade_style","@option.jade_style.hint"),
+        new Item("fps_extended",TAB,"@option.fps_extended","@option.fps_extended.hint"));
     static final String[] icons={"gauge","potion","pin","compass","speedometer","signal","timer","align",
-        "size","opacity","pick","heart","clock","sunset","biome","cube"};
+        "size","opacity","pick","heart","clock","sunset","biome","cube","gauge"};
 }

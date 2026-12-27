@@ -15,7 +15,7 @@ import static org.lwjgl.util.freetype.FreeType.*;
 final class NativeType {
     record Glyph(int id,int cluster,float advance,float x,float y){}
     record Raster(int[] argb,int w,int h,int left,int top,boolean color,boolean sdf){}
-    static final Path OS=Path.of(System.getenv().getOrDefault("WINDIR","C:/Windows"),"Fonts");
+    static final Path OS=Path.of(Objects.requireNonNullElse(System.getenv("WINDIR"),"C:/Windows"),"Fonts");
     private static final Map<String,Face> faces=new HashMap<>();
     private static Face external;
     private static long library;

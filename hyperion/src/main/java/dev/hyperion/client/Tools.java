@@ -59,7 +59,7 @@ final class Tools {
             case "steady_light"->"火把 光源 闪烁 torch flicker";
             case "steady_vision"->"夜视 药水 防闪 night vision flashing";
             case "no_view_bob"->"走路 晃动 镜头 防晕 view bobbing";
-            case "no_damage_tilt"->"受击 受伤 视角 抖动 镜头 hurt camera damage tilt";
+            case "no_damage_tilt"->"受击 受伤 视角 倾斜 抖动 镜头 hurt camera damage tilt";
             case "health_warn","health_limit"->"残血 低血量 生命 红心 health threshold hearts";
             case "air_warn"->"氧气 气泡 水下 溺水 呼吸 oxygen underwater air";
             case "food_warn"->"饥饿 饥饿值 饱食度 进食 疾跑 hunger food sprint";

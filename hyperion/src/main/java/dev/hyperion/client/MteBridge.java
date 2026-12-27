@@ -138,8 +138,9 @@ public final class MteBridge {
             if(codes[i]==0)throw TextLayoutEngine.UNSUPPORTED;
             float next=i+1==n?total:Math.clamp(pos[2*i+2],pen,total);
             var face=(EngineFace)layout.getFont(i);
+            int refusals=TypeAtlas.refusals();
             var tile=face.tile(codes[i],px);
-            if(tile==null && TypeAtlas.exhausted())throw TextLayoutEngine.UNSUPPORTED;
+            if(tile==null && TypeAtlas.refusals()!=refusals)throw TextLayoutEngine.UNSUPPORTED;
             letters[i]=new Typesetter.Letter(tile,next-pen,pos[2*i]-pen,pos[2*i+1]);
             pen=next;
         }

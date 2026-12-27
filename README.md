@@ -8,7 +8,7 @@
 [![LGPL 3.0](https://img.shields.io/badge/License-LGPL--3.0-7662B5?style=flat&labelColor=273346)](LICENSE)
 
 ## 交流群群号：1077956280
-Hyperion 把常用设置、可拖动的 HUD、现代文字排版和音乐灵动岛集中到同一套界面。首次安装可按 **F8** 打开面板，也可以从游戏的「选项」进入。已修改的按键沿用玩家自己的绑定。
+Hyperion 把常用设置、可拖动的 HUD、现代文字排版和音乐灵动岛集中到同一套界面。首次安装可按 **F8** 打开面板，也可以点击标题屏幕或暂停菜单的「选项」进入。已修改的按键沿用玩家自己的绑定。
 
 ## 快速开始
 
@@ -19,17 +19,32 @@ Hyperion 把常用设置、可拖动的 HUD、现代文字排版和音乐灵动�
 | 26.4.x | [Hyperion beta.4 · mc26.4](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.4/hyperion-0.2.0-beta.4%2Bmc26.4.jar) | 26.4 用 0.169.4，26.4.1 用 0.170.1 |
 | 26.3 | [Hyperion beta.4 · mc26.3](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.4/hyperion-0.2.0-beta.4%2Bmc26.3.jar) | 0.166.2 |
 
+### 建议安装 FFmpeg
+
+> [!IMPORTANT]
+> **主菜单视频背景**，以及**标题屏幕播放 MP3、M4A、FLAC、WAV、MP4 等音乐**，都需要电脑上装有 [FFmpeg](https://ffmpeg.org/download.html)。它是独立的程序，不是模组，不要放进 `mods`，Hyperion 也不会自动下载。
+>
+> 不安装也能正常进入游戏，其他功能不受影响：图片背景和 OGG Vorbis 音乐照常可用，不支持的曲目会划线变灰并自动跳过。
+
+Windows 可以用 winget 安装，完成后**重新启动启动器**：
+
+```powershell
+winget install --id Gyan.FFmpeg.Essentials -e
+```
+
+运行 `ffmpeg -version` 能看到版本号即表示安装成功。使用便携版或自定义位置时，请参阅[指定 FFmpeg 路径](hyperion/README.md#ffmpeg)。
+
 | 入口 | 功能 |
 | --- | --- |
 | 我的收藏 | 收藏设置、搜索选项、编辑快捷键和快捷轮盘 |
 | 屏幕信息 | 帧率、状态效果、耐久提醒、昼夜时间、HUD 布局与截图隐私 |
 | 游戏辅助 | 0–1500% 伽马、镜头稳定、生命与氧气提醒、传送门换算、低耐久停挖、丢弃确认与背包统计 |
-| 界面外观 | 字体、工具提示、液态玻璃、背景、主菜单和地图样式 |
+| 界面外观 | 字体、工具提示、液态玻璃、背景、主菜单、标题屏幕音乐和地图样式 |
 | 音乐岛 | 播放状态、封面、同步歌词、进度与偏移 |
 
 **VoxLumen 光追侧栏**适用于 26.4.x。安装 VoxLumen 后，在「模组设置」或原版「视频设置」中打开侧栏。点击模组卡片或侧栏标题旁的星标，即可从「我的收藏」和快捷轮盘直达。左侧分类栏可独立滚动，调色选项随已安装的版本更新。按住 P 对比画面，按 Esc 放弃预览，点击「应用」保存。
 
-可选联动还包括 Xaero’s Minimap、Xaero’s World Map、JEI 和 Jade。请按需另行安装。Hyperion 不捆绑其他模组，也不改动它们的 JAR。
+可选联动还包括 Xaero’s Minimap、Xaero’s World Map、JEI、Jade 和 Super Resolution。请按需另行安装。Hyperion 不捆绑其他模组，也不改动它们的 JAR。
 
 [完整设置与兼容性说明](hyperion/README.md)
 
@@ -45,7 +60,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-25'
 ./hyperion/build.ps1
 ```
 
-生成的模组位于 `hyperion/build/`。也可以直接向构建脚本传入 `-Instance` 和 `-Jdk`。构建时会检查五份语言资源的键和占位符。
+生成的模组位于 `hyperion/build/`。也可以直接向构建脚本传入 `-Instance` 和 `-Jdk`。测试构建可用 `-Version` 指定版本号，它会同时写入文件名和模组元数据。构建时会检查五份语言资源的键和占位符。
 
 ## 隐私
 

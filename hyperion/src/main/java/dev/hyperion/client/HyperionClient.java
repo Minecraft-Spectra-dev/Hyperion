@@ -15,6 +15,8 @@ public final class HyperionClient implements ClientModInitializer {
     static final String GAME_VERSION=net.minecraft.SharedConstants.getCurrentVersion().name();
     static final String MOD_VERSION=net.fabricmc.loader.api.FabricLoader.getInstance()
         .getModContainer("hyperion").orElseThrow().getMetadata().getVersion().getFriendlyString();
+    /** Named test builds such as master-alpha.4 are shown as they are. */
+    static final String VERSION_LABEL=Character.isDigit(MOD_VERSION.charAt(0))?"v"+MOD_VERSION:MOD_VERSION;
     static KeyMapping open,privacy,layout,zoom;
     static WheelBinding wheel;
     static InfoHud hud;
@@ -34,6 +36,9 @@ public final class HyperionClient implements ClientModInitializer {
         layout=registerKey("layout",InputConstants.UNKNOWN.getValue());
         if(!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("wi_zoom"))
             zoom=registerKey("zoom",InputConstants.UNKNOWN.getValue());
+        ClientLifecycleEvents.CLIENT_STARTED.register(mc->{
+            try{preferences.migrateOptions();}catch(java.io.IOException|RuntimeException e){report(e);}
+        });
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc->MenuBackdrop.invalidate());
         ClientTickEvents.END_CLIENT_TICK.register(mc->{
             MenuBackdrop.tick(mc);
