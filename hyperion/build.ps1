@@ -74,4 +74,5 @@ $mod | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8NoBOM -LiteralPath "
 $jarPath="$PSScriptRoot\build\hyperion-$($mod.version)+mc$target.jar"
 & "$Jdk\bin\jar.exe" --create --file $jarPath -C $out .
 if($LASTEXITCODE){throw "Packaging failed"}
+Remove-Item -LiteralPath $out,$arguments -Recurse -Force
 Write-Output $jarPath
