@@ -311,7 +311,7 @@ final class InfoHud {
             for(var row:rows)fullW=Math.max(fullW,width(c,row));
             fullW=Math.min(355,fullW);
             float fullH=ROW*rows.size()-5;
-            if(!rows.getFirst().cells.isEmpty())fullH+=ROW;
+            if(!rows.isEmpty()&&!rows.getFirst().cells.isEmpty())fullH+=ROW; // the music island has no rows
             if(island){fullW=music.width();fullH=68;}
             boolean align=right;
             float x=warning?(w-fullW*zoom)/2:align?w-EDGE-fullW*zoom:EDGE;
