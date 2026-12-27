@@ -6,13 +6,15 @@ import java.util.Arrays;
 public final class FrameStats {
     private static final long WINDOW=60_000_000_000L,INTERVAL=1_000_000_000L;
     record Summary(int average,int low,int lowest){}
-    private final long[] samples;
+    private long[] samples;
     private int head,size;
     private long total,sinceUpdate;
     private Summary summary;
     FrameStats(int capacity){samples=new long[capacity];}
 
-    private static final FrameStats live=new FrameStats(1<<15);
+    /** Enough for a minute at more than 4000 frames per second. */
+    private static final int LIMIT=1<<18;
+    private static final FrameStats live=new FrameStats(1<<14);
     /** Called by the game once per frame. */
     public static void frame(long nanos){
         var a=HyperionClient.preferences;
@@ -26,17 +28,31 @@ public final class FrameStats {
     void clear(){head=size=0;total=sinceUpdate=0;summary=null;}
     void add(long nanos){
         if(nanos<=0)return;
-        if(size==samples.length)drop();
+        if(size==samples.length){
+            if(size<LIMIT)grow();
+            else drop();
+        }
         samples[(head+size++)%samples.length]=nanos;
         total+=nanos;
         while(size>1&&total-samples[head]>=WINDOW)drop();
         sinceUpdate+=nanos;
         if(sinceUpdate>=INTERVAL){sinceUpdate=0;summary=summarize();}
     }
+    private void grow(){
+        samples=ordered(samples.length*2);
+        head=0;
+    }
+    /** The frames of the window, oldest first. */
+    private long[] ordered(int length){
+        long[] copy=new long[length];
+        int first=Math.min(size,samples.length-head);
+        System.arraycopy(samples,head,copy,0,first);
+        System.arraycopy(samples,0,copy,first,size-first);
+        return copy;
+    }
     private void drop(){total-=samples[head];head=(head+1)%samples.length;size--;}
     Summary summarize(){
-        long[] sorted=new long[size];
-        for(int i=0;i<size;i++)sorted[i]=samples[(head+i)%samples.length];
+        long[] sorted=ordered(size);
         Arrays.sort(sorted);
         return new Summary(rate(total,size),slowest(sorted,100),slowest(sorted,1000));
     }
