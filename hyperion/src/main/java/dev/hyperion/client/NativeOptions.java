@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 /** The original options screen, opened from the panel. PanelScreen.redirect() lets it through. */
@@ -30,7 +29,7 @@ final class NativeOptions extends OptionsScreen {
             String text=Component.translatable(label).getString();
             for(var child:relay.children())if(child instanceof Button button&&button.active
                     &&button.getMessage().getString().equals(text)){
-                button.onPress(new KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN,0,0));
+                button.onPress(GameApi.enter());
                 break;
             }
         }catch(RuntimeException|LinkageError e){HyperionClient.report(e);}

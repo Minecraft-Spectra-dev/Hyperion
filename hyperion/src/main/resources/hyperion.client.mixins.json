@@ -28,6 +28,7 @@
     "TitleDelayOptionMixin",
     "SoundOptionsMixin",
     "NowPlayingMixin",
+    "GuiBoundsMixin",
     "ScrollMixin",
     "ScrollFrameMixin",
     "TipTextAccess",

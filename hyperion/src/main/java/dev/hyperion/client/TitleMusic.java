@@ -70,7 +70,7 @@ public final class TitleMusic {
         do{
             draw.begin();
             var sound=event.getSound(draw);
-            if(sound==SoundManager.EMPTY_SOUND||sound==SoundManager.INTENTIONALLY_EMPTY_SOUND)continue;
+            if(GameApi.silent(sound))continue;
             double chance=draw.chance;
             found.merge(sound.getLocation(),new Track(sound.getLocation(),sound,chance,null,true),
                 (a,b)->new Track(a.id,a.sound,a.weight+b.weight,null,true));
@@ -147,7 +147,7 @@ public final class TitleMusic {
             var all=tracks();
             var enabled=all.stream().filter(Track::active).toList();
             if(all.isEmpty()||enabled.size()==all.size()&&all.stream().noneMatch(Track::added))return drawn;
-            if(enabled.isEmpty())return SoundManager.INTENTIONALLY_EMPTY_SOUND;
+            if(enabled.isEmpty())return GameApi.SILENCE;
             double at=random.nextDouble()*enabled.stream().mapToDouble(Track::weight).sum();
             for(var track:enabled)if((at-=track.weight)<0)return track.sound;
             return enabled.getLast().sound;
