@@ -7,6 +7,8 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.*;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import javax.imageio.ImageIO;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -21,6 +23,9 @@ public final class MenuBackdrop {
     private static String error="";
     private static ClientTexture texture;
     private static MenuVideo video;
+    /** Decoded off the render thread, with the pixels in the order of the texture. */
+    private record Picture(int width,int height,byte[] rgba){}
+    private static CompletableFuture<Picture> picture;
     private static long lastDraw;
     private static int iw,ih;
     static boolean movie(String file){return !MenuVideo.container(file).isEmpty();}
@@ -92,6 +97,7 @@ public final class MenuBackdrop {
     }
     static void invalidate(){
         if(video!=null){video.close();video=null;}
+        if(picture!=null){picture.cancel(false);picture=null;}
         if(texture!=null){
             ClientTexture.release(ID);
             texture=null;
@@ -123,18 +129,33 @@ public final class MenuBackdrop {
         Path p=resolve(name);
         if(p==null){error="layout.missing_media";return;}
         if(movie(name)){video=new MenuVideo(p);return;}
-        try{
-            var pic=decode(p);
-            int width=pic.getWidth(),height=pic.getHeight();
-            var tx=create(width,height);
-            var dst=tx.getPixels();
-            int[] row=new int[width];
-            for(int y=0;y<height;y++){
-                pic.getRGB(0,y,width,1,row,0,width);
-                for(int x=0;x<width;x++)dst.setPixel(x,y,row[x]);
+        picture=CompletableFuture.supplyAsync(()->{
+            try{return pixels(decode(p));}
+            catch(IOException e){throw new CompletionException(e);}
+        },net.minecraft.util.Util.nonCriticalIoPool());
+    }
+    private static Picture pixels(BufferedImage image){
+        int width=image.getWidth(),height=image.getHeight();
+        byte[] rgba=new byte[width*height*4];
+        int[] row=new int[width];
+        for(int y=0,i=0;y<height;y++){
+            image.getRGB(0,y,width,1,row,0,width);
+            for(int argb:row){
+                rgba[i++]=(byte)(argb>>16);rgba[i++]=(byte)(argb>>8);rgba[i++]=(byte)argb;rgba[i++]=(byte)(argb>>>24);
             }
-            register(tx,width,height);
-        }catch(IOException|RuntimeException e){error="layout.bad_image";}
+        }
+        return new Picture(width,height,rgba);
+    }
+    private static void show(){
+        if(!picture.isDone())return;
+        var ready=picture;
+        picture=null;
+        try{
+            var pic=ready.join();
+            var tx=create(pic.width,pic.height);
+            tx.getPixels().getPixelBytes().put(pic.rgba);
+            register(tx,pic.width,pic.height);
+        }catch(RuntimeException e){error="layout.bad_image";}
     }
     private static void upload(){
         error=video.error();
@@ -156,6 +177,7 @@ public final class MenuBackdrop {
         lastDraw=System.nanoTime();
         if(!loaded.equals(name))open(name);
         if(video!=null)upload();
+        if(picture!=null)show();
         if(iw==0||!error.isEmpty())return false;
         float k=Math.max(w/(float)iw,h/(float)ih);
         int vw=Math.max(1,Math.round(w/k)),vh=Math.max(1,Math.round(h/k));
