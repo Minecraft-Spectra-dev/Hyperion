@@ -25,6 +25,8 @@ public final class HyperionClient implements ClientModInitializer {
     /** Only screenshots are cleaned; the screen itself stays complete. */
     static boolean shotOnly(){return privateMode()&&preferences.enabled("privacy_shot");}
     public static boolean hiding(){return privateMode()&&(!shotOnly()||ShotPrivacy.shooting());}
+    /** Other mods leave room for the game's effect icons whenever the player has effects, shown or not. */
+    public static boolean noEffectIcons(){return hud!=null&&!hud.vanillaEffects(Minecraft.getInstance());}
     static Appearance preferences;
     private static final SystemToast.SystemToastId DEBUG_HIDDEN=new SystemToast.SystemToastId();
     @Override public void onInitializeClient(){

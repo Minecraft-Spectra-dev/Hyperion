@@ -46,13 +46,16 @@ final class InfoHud {
         });
         HudHooks.filter(VanillaHudElements.MOB_EFFECTS,()->{
             Minecraft mc=Minecraft.getInstance();
-            return settings.enabled("effects")&&!(mc.gui.screen() instanceof LayoutScreen)
-                &&(!settings.enabled("detailed")||debug(mc)||HyperionClient.hiding());
+            return vanillaEffects(mc)&&!(mc.gui.screen() instanceof LayoutScreen);
         });
         for(var id:List.of(VanillaHudElements.SCOREBOARD,VanillaHudElements.CHAT,VanillaHudElements.PLAYER_LIST,
                 VanillaHudElements.BOSS_BAR,VanillaHudElements.OVERLAY_MESSAGE,VanillaHudElements.TITLE_AND_SUBTITLE))
             HudHooks.filter(id,()->!HyperionClient.hiding());
         HudHooks.attach(g->{ShotPrivacy.verify();render(Minecraft.getInstance(),g);});
+    }
+    /** Whether the game's own effect icons are in use, rather than the detailed list or nothing at all. */
+    boolean vanillaEffects(Minecraft mc){
+        return settings.enabled("effects")&&(!settings.enabled("detailed")||debug(mc)||HyperionClient.hiding());
     }
     void tick(Minecraft mc){
         GameText.tick(mc);XaeroHud.tick(mc);music.tick(mc);
