@@ -882,11 +882,11 @@ public final class PanelScreen extends PanelPage {
             }
         }
         Chords.assign(k,key,modifiers);
-        saveAppearance();
+        boolean saved=saveAppearance();
         HyperionClient.wheel.reconcile(minecraft.options);
         KeyMapping.resetMapping();
         minecraft.options.save();
-        feedback(UiLang.tr("bind.saved"),false);
+        if(saved)feedback(UiLang.tr("bind.saved"),false);
     }
     private void restore(Item t){
         var e=catalog.entries.get(t);
