@@ -2,6 +2,7 @@ package dev.hyperion.client;
 
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.options.SoundOptionsScreen;
 import net.minecraft.client.input.*;
 import net.minecraft.network.chat.Component;
 import java.io.IOException;
@@ -142,7 +143,9 @@ final class TitleMusicScreen extends PanelPage {
             long on=rows.stream().filter(r->r.track.active()).count();
             String message=!warning.isEmpty()?tr(warning):importing!=null?tr("title_music.importing"):
                 on==0&&!rows.isEmpty()?tr("title_music.silent"):UiLang.format("title_music.count",on,rows.size());
-            c.bounded(message,372,564,15,false,warning.isEmpty()?SUB:WARM,455);
+            var lines=c.wrap(message,264,2,15);
+            for(int i=0;i<lines.size();i++)c.text(lines.get(i),372,564+(i-(lines.size()-1)/2f)*19,15,false,warning.isEmpty()?SUB:WARM);
+            button(c,652,543,178,"volume",tr("option.sound"),false,inside(x,y,652,543,178,42));
             button(c,844,543,126,null,tr("panel.done"),true,inside(x,y,844,543,126,42));
         }finally{c.restore();ModernText.flush();}
     }
@@ -192,6 +195,7 @@ final class TitleMusicScreen extends PanelPage {
         }else if(inside(x,y,19,416,180,42))openFolder();
         else if(inside(x,y,19,466,180,42))BackdropPicker.open(this);
         else if(inside(x,y,LEFT,543,118,42))reload();
+        else if(inside(x,y,652,543,178,42))minecraft.gui.setScreen(new SoundOptionsScreen(this,minecraft.options));
         else if(inside(x,y,844,543,126,42))onClose();
         return true;
     }
