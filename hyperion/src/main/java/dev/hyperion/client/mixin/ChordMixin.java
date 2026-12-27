@@ -1,24 +1,34 @@
 package dev.hyperion.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.hyperion.client.Chords;
 import dev.hyperion.client.ItemAssist;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.*;
 import net.minecraft.network.chat.Component;
+import java.util.function.Consumer;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.*;
 
 @Mixin(KeyMapping.class)
 abstract class ChordMixin {
-    @Inject(method="lambda$click$0",at=@At("HEAD"),cancellable=true)
-    private static void hyperion$click(KeyMapping key,CallbackInfo ci){
-        if(!Chords.accepts(key,-1))ci.cancel();
+    @Unique private static final String EACH="Lnet/minecraft/client/KeyMapping;forAllKeyMappings("
+        +"Lcom/mojang/blaze3d/platform/InputConstants$Key;Ljava/util/function/Consumer;)V";
+    // The loop over all mappings has a name of its own, unlike the bodies the compiler generates for it.
+    @WrapOperation(method="click",at=@At(value="INVOKE",target=EACH))
+    private static void hyperion$click(InputConstants.Key input,Consumer<KeyMapping> action,Operation<Void> original){
+        Consumer<KeyMapping> filtered=key->{if(Chords.accepts(key,-1))action.accept(key);};
+        original.call(input,filtered);
     }
-    @Inject(method="lambda$set$0",at=@At("HEAD"),cancellable=true)
-    private static void hyperion$press(boolean down,KeyMapping key,CallbackInfo ci){
-        if(down&&!Chords.accepts(key,-1))ci.cancel();
+    @WrapOperation(method="set",at=@At(value="INVOKE",target=EACH))
+    private static void hyperion$press(InputConstants.Key input,Consumer<KeyMapping> action,Operation<Void> original,
+                                       InputConstants.Key pressed,boolean down){
+        Consumer<KeyMapping> filtered=key->{if(!down||Chords.accepts(key,-1))action.accept(key);};
+        original.call(input,filtered);
     }
     @Inject(method="setDown",at=@At("HEAD"),cancellable=true)
     private void hyperion$restore(boolean down,CallbackInfo ci){
