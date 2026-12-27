@@ -10,6 +10,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class MapPrivacyMixin {
     @Inject(method="render(Lxaero/hud/minimap/module/MinimapSession;Lxaero/hud/render/module/ModuleRenderContext;Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V",at=@At("HEAD"),cancellable=true)
     private void hyperion$privacy(CallbackInfo callback){
-        if(HyperionClient.privateMode())callback.cancel();
+        if(HyperionClient.hiding())callback.cancel();
     }
 }

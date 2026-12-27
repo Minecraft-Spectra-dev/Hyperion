@@ -27,16 +27,17 @@ final class Tools {
         new Item("no_damage_tilt",ASSIST,"@option.no_damage_tilt","@option.no_damage_tilt.hint"),
         assist("health_warn"),assist("health_limit",1,10),assist("air_warn"),assist("food_warn"),
         assist("portal_coords"),assist("mining_guard"),assist("mining_limit",1,32),
-        assist("drop_confirm"),assist("single_place"),assist("held_count"),assist("free_slots")
+        assist("drop_confirm"),assist("single_place"),assist("held_count"),assist("free_slots"),
+        new Item("privacy_shot",HudSettings.TAB,"@option.privacy_shot","@option.privacy_shot.hint")
     );
     private static Item assist(String id){return assist(id,0,0);}
     private static Item assist(String id,int lo,int hi){return new Item(id,ASSIST,"@option."+id,"@option."+id+".hint",lo,hi);}
     static final String[] icons={"shield","bell","armor","timer","privacy","music","album","lyrics","progress","delay","signal","pick","stars",
         "sun","exposure","flame","moon","footprints","heart",
-        "heart","healthLimit","airWaves","food","portal","guard","pick","lock","brick","boxes","bag"};
+        "heart","healthLimit","airWaves","food","portal","guard","pick","lock","brick","boxes","bag","camera"};
     static final Map<String,Object> defaults=Map.ofEntries(
         Map.entry("gear_warn",true),Map.entry("effect_warn",true),
-        Map.entry("gear_limit",10),Map.entry("effect_limit",10),Map.entry("privacy",false),
+        Map.entry("gear_limit",10),Map.entry("effect_limit",10),Map.entry("privacy",false),Map.entry("privacy_shot",false),
         Map.entry("music",true),Map.entry("album",true),Map.entry("lyrics",true),
         Map.entry("music_progress",true),Map.entry("lyric_shift",0),Map.entry("online_lyrics",false),
         Map.entry("slot_numbers",true),Map.entry("unbreaking_factor",true),
@@ -71,6 +72,7 @@ final class Tools {
             case "free_slots"->"背包 容量 空格 空位 余量 inventory slots";
             case "assist_zoom"->"变焦 缩放 放大 望远镜 zoom";
             case "privacy"->"隐私模式 截图隐藏 聊天栏 计分板 F3 隐藏服务器";
+            case "privacy_shot"->"截图 隐私 F2 F1 F3 Fabrishot 干净截图 screenshot privacy clean";
             case "gear_warn"->"装备耐久提醒 盔甲 护甲 武器";
             case "slot_numbers","unbreaking_factor"->"装备耐久 工具 物品栏 附魔 快捷栏 unbreaking durability";
             case "music"->"QQ音乐 网易云 动态岛 歌词 now playing";

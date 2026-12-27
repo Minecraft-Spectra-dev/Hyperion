@@ -41,12 +41,12 @@ final class InfoHud {
         HudHooks.filter(VanillaHudElements.MOB_EFFECTS,()->{
             Minecraft mc=Minecraft.getInstance();
             return settings.enabled("effects")&&!(mc.gui.screen() instanceof LayoutScreen)
-                &&(!settings.enabled("detailed")||debug(mc));
+                &&(!settings.enabled("detailed")||debug(mc)||HyperionClient.hiding());
         });
         for(var id:List.of(VanillaHudElements.SCOREBOARD,VanillaHudElements.CHAT,VanillaHudElements.PLAYER_LIST,
                 VanillaHudElements.BOSS_BAR,VanillaHudElements.OVERLAY_MESSAGE,VanillaHudElements.TITLE_AND_SUBTITLE))
-            HudHooks.filter(id,()->!settings.enabled("privacy"));
-        HudHooks.attach(g->render(Minecraft.getInstance(),g));
+            HudHooks.filter(id,()->!HyperionClient.hiding());
+        HudHooks.attach(g->{ShotPrivacy.verify();render(Minecraft.getInstance(),g);});
     }
     void tick(Minecraft mc){
         GameText.tick(mc);XaeroHud.tick(mc);music.tick(mc);
@@ -63,7 +63,8 @@ final class InfoHud {
     }
     void notifyUser(String message){notice=message;noticeEnd=System.nanoTime()+1_450_000_000L;}
     void dismiss(String message){if(message.equals(notice))noticeEnd=0;}
-    private boolean debug(Minecraft mc){return mc.getDebugOverlay().showDebugScreen()&&!settings.enabled("privacy");}
+    /** The F3 screen itself. showDebugScreen() is also true while hitboxes or other entries are always on. */
+    private boolean debug(Minecraft mc){return mc.debugEntries.isOverlayVisible()&&!HyperionClient.hiding();}
     private void metric(String key,String icon,String label,String tail,int color){
         groups.computeIfAbsent(key,k->new ArrayList<>()).add(new Row(icon,null,label,tail,color));
     }
@@ -81,7 +82,7 @@ final class InfoHud {
         var p=mc.player;
         int light=blend(settings.hue().rgb,WHITE,.28f);
         boolean world=p!=null&&mc.level!=null;
-        boolean privacy=settings.enabled("privacy");
+        boolean privacy=HyperionClient.hiding();
         boolean reveal=!privacy&&!mc.showOnlyReducedInfo();
         float rate=world?mc.level.tickRateManager().tickrate():20;
         if(settings.enabled("fps")){
@@ -345,7 +346,9 @@ final class InfoHud {
         if(tail>0)c.right(row.tail,x+width-11,y+15,14,true,blend(row.color,WHITE,.18f));
     }
     private void render(Minecraft mc,GuiGraphicsExtractor g){
-        if(mc.player==null||mc.level==null||mc.gui.hud.isHidden()||debug(mc)
+        // Privacy mode leaves only short messages, such as the one that confirms the switch.
+        boolean quiet=ShotPrivacy.masking();
+        if(mc.player==null||mc.level==null||!quiet&&mc.gui.hud.isHidden()||debug(mc)
                 ||mc.gui.screen() instanceof LayoutScreen||mc.gui.screen() instanceof ClientScreen page&&page.hidesInfoHud()
                 ||XaeroHud.coversHud(mc.gui.screen()))return;
         float k=scale(mc),w=g.guiWidth()/k,h=g.guiHeight()/k;
@@ -354,7 +357,7 @@ final class InfoHud {
         g.pose().pushMatrix();
         try{
             g.pose().scale(k);
-            HudPlate.remember(paint(mc,c,w,h,layout,false,null));
+            if(!quiet)HudPlate.remember(paint(mc,c,w,h,layout,false,null));
             if(noticeEnd>System.nanoTime()&&mc.gui.screen()==null){
                 float ww=c.width(notice,16,true)+50;
                 c.draw("hudBg",(w-ww)/2,h*.68f,ww,36,0x181818,.9f);

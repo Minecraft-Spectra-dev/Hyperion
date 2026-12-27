@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "dev.hyperion.client.mixin.fabric",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["ShotElementMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
