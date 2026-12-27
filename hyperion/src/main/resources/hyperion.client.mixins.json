@@ -24,6 +24,7 @@
     "TitleStreamMixin",
     "TitlePauseMixin",
     "TitlePauseLimitMixin",
+    "MusicStartMixin",
     "TitleDelayOptionMixin",
     "SoundOptionsMixin",
     "NowPlayingMixin",
