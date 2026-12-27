@@ -1,5 +1,6 @@
 package dev.hyperion.client;
 
+import dev.hyperion.client.mixin.BossBarAccess;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -288,7 +289,7 @@ final class InfoHud {
         boolean right=settings.enabled("hud_right");
         var blocks=new ArrayList<Block>();
         float global=settings.percent("hud_scale")*.01f;
-        float stack=EDGE,alerts=EDGE;
+        float stack=EDGE,alerts=Math.max(EDGE,bossBars(mc)/scale(mc));
         float reserve=0;
         if(settings.enabled("effects")&&!settings.enabled("detailed")&&!effects.isEmpty())
             reserve=(effects.stream().anyMatch(e->!e.getEffect().value().isBeneficial())?52:27)/scale(mc);
@@ -341,6 +342,16 @@ final class InfoHud {
             c.restore();
         }
         return boxes;
+    }
+    /** Bottom of the game's boss bars, which share the top centre with the music island and the warnings. */
+    private static float bossBars(Minecraft mc){
+        if(mc.level==null)return 0;
+        int count=((BossBarAccess)mc.gui.hud.getBossOverlay()).hyperion$events().size();
+        if(count==0)return 0;
+        // As in the game: the first bar is at 12, each one takes 19, and no more are added below a third of the screen.
+        int last=12,limit=mc.getWindow().getGuiScaledHeight()/3;
+        while(--count>0&&last+19<limit)last+=19;
+        return last+5+4;
     }
     private void drawRow(Canvas c,Row row,float x,float y,float width,boolean warning,boolean editing){
         float tail=row.tail.isEmpty()?0:c.width(row.tail,14,true)+10;

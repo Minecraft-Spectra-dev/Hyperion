@@ -42,6 +42,7 @@
     "TooltipMixin",
     "MatrixTextMixin",
     "BuilderAccess",
+    "BossBarAccess",
     "ShapeMixin",
     "LanguageOrderMixin",
     "MeasureMixin"
