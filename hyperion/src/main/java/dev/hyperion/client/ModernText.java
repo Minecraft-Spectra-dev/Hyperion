@@ -53,6 +53,8 @@ final class ModernText {
         }
     }
     private static final Runs regular=new Runs(1152), strong=new Runs(640);
+    /** Substitutes for labels with a colour emoji or live digits that the engine cannot draw. */
+    private static final Runs plainRegular=new Runs(64), plainStrong=new Runs(64);
     private static final ArrayList<Page> pages=new ArrayList<>();
     private static boolean failed;
     private static long frame,uploaded,fullPageBytes;
@@ -135,7 +137,7 @@ final class ModernText {
         }
     }
     static synchronized void reset(){
-        regular.clear();strong.clear();Arrays.fill(faces,null);Arrays.fill(fallback,null);
+        regular.clear();strong.clear();plainRegular.clear();plainStrong.clear();Arrays.fill(faces,null);Arrays.fill(fallback,null);
         SlotDigits.invalidate();
         failed=false;
     }
@@ -194,6 +196,15 @@ final class ModernText {
             layout=new java.awt.font.TextLayout(s.getIterator(),FRC);
         }
         return new Run(layout);
+    }
+    private static Run substitute(String text,boolean bold){
+        var cache=bold?plainStrong:plainRegular;
+        var run=cache.lookup(text);
+        if(run==null){
+            run=legacy(text,bold);
+            if(text.length()<=1024)cache.put(text,run);
+        }
+        return run;
     }
     private static Run create(String text,boolean bold){
         if(MteBridge.available())try{
@@ -328,7 +339,7 @@ final class ModernText {
         int resolution=level==0?24:level==1?36:54;
         if(run.layout!=null&&(run.tiles==null||run.advance*resolution>SIZE-12)){
             if(drawGlyphs(g,run.layout,x,y,size,resolution,tint))return x+advance;
-            if(run.tiles==null)run=legacy(s,bold);
+            if(run.tiles==null)run=substitute(s,bold);
         }
         Tile t=run.tiles[level];
         if(t==null||t.generation!=t.page.generation){
