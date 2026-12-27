@@ -26,7 +26,13 @@ final class InfoHud {
     HudLayout layout;
     private final LinkedHashMap<String,List<Row>> groups=new LinkedHashMap<>();
     private final List<MobEffectInstance> effects=new ArrayList<>();
-    private record Row(String icon,Identifier sprite,String label,String tail,int color){}
+    private record Cell(String value,String label){}
+    /** Cells add a second line of figures to the same plate. */
+    private record Row(String icon,Identifier sprite,String label,String tail,int color,List<Cell> cells){
+        Row(String icon,Identifier sprite,String label,String tail,int color){this(icon,sprite,label,tail,color,List.of());}
+    }
+    /** A plate with cells is exactly as tall as two rows. */
+    private static final int ROW=35,PLATE=30,CELL_GAP=16,CELL_PAD=12;
     private long noticeEnd;
     private String notice="";
     private int freeSlots,heldCount;
@@ -86,9 +92,14 @@ final class InfoHud {
         boolean reveal=!privacy&&!mc.showOnlyReducedInfo();
         float rate=world?mc.level.tickRateManager().tickrate():20;
         if(settings.enabled("fps")){
-            var stats=settings.enabled("fps_extended")?FrameStats.current():null;
-            metric("fps","gauge",Integer.toString(mc.getFps()),stats==null?"FPS":
-                UiLang.format("hud.fps_extended",stats.average(),stats.low(),stats.lowest()),light);
+            var cells=List.<Cell>of();
+            if(settings.enabled("fps_extended")){
+                var stats=FrameStats.current();
+                cells=List.of(new Cell(stats==null?"–":Integer.toString(stats.average()),UiLang.tr("hud.fps_average")),
+                    new Cell(stats==null?"–":Integer.toString(stats.low()),UiLang.tr("hud.fps_low")),
+                    new Cell(stats==null?"–":Integer.toString(stats.lowest()),UiLang.tr("hud.fps_lowest")));
+            }
+            groups.put("fps",new ArrayList<>(List.of(new Row("gauge",null,Integer.toString(mc.getFps()),"FPS",light,cells))));
         }
         if(world&&reveal){
             if(settings.enabled("portal_coords")){
@@ -210,7 +221,14 @@ final class InfoHud {
 
     static int portalCoord(double value,boolean toNether){return (int)Math.floor(toNether?value/8:value*8);}
     private float width(Canvas c,Row r){
-        return Math.max(92,(float)Math.ceil(46+c.width(r.label,16,true)+(r.tail.isEmpty()?0:c.width(r.tail,14,true)+10)));
+        float line=46+c.width(r.label,16,true)+(r.tail.isEmpty()?0:c.width(r.tail,14,true)+10);
+        float figures=r.cells.isEmpty()?0:2*CELL_PAD+CELL_GAP*(r.cells.size()-1);
+        for(var cell:r.cells)figures+=width(c,cell);
+        return Math.max(92,(float)Math.ceil(Math.max(line,figures)));
+    }
+    /** Room for three digits, so that the plate does not twitch as the figures change. */
+    private static float width(Canvas c,Cell cell){
+        return Math.max(c.width(cell.label,13,false),Math.max(c.width("000",16,true),c.width(cell.value,16,true)));
     }
     private record Block(Box box,List<Row> rows,boolean right){}
     private static void clearPinned(List<Block> blocks,HudLayout current,float width,float height){
@@ -288,8 +306,9 @@ final class InfoHud {
             }
             float fullW=0;
             for(var row:rows)fullW=Math.max(fullW,width(c,row));
-            fullW=Math.min(key.equals("fps")?520:355,fullW);
-            float fullH=35*rows.size()-5;
+            fullW=Math.min(355,fullW);
+            float fullH=ROW*rows.size()-5;
+            if(!rows.getFirst().cells.isEmpty())fullH+=ROW;
             if(island){fullW=music.width();fullH=68;}
             boolean align=right;
             float x=warning?(w-fullW*zoom)/2:align?w-EDGE-fullW*zoom:EDGE;
@@ -329,7 +348,7 @@ final class InfoHud {
         if(warning){
             c.sliced("hudBg",x,y,width,30,9,0x38231e,opacity);
             c.sliced("hudRim",x,y,width,30,9,row.color,.58f*opacity);
-        }else HudPlate.draw(c,x,y,width,30,opacity);
+        }else HudPlate.draw(c,x,y,width,row.cells.isEmpty()?PLATE:PLATE+ROW,opacity);
         if(row.sprite!=null){
             c.translate(x+7,y+5);
             c.g.blitSprite(GuiDraw.TEXTURED,row.sprite,0,0,20,20);
@@ -340,10 +359,25 @@ final class InfoHud {
         }
         if(opacity<.5f){
             c.text(name,x+34,y+16.5f,16,true,0x090909,.94f);
-            if(tail>0)c.right(row.tail,x+width-11,y+16.5f,14,true,0x090909);
+            if(tail>0&&row.cells.isEmpty())c.right(row.tail,x+width-11,y+16.5f,14,true,0x090909);
+            else if(tail>0)c.text(row.tail,x+44+c.width(name,16,true),y+16.5f,14,true,0x090909);
         }
         c.text(name,x+34,y+15,16,true,BODY);
-        if(tail>0)c.right(row.tail,x+width-11,y+15,14,true,blend(row.color,WHITE,.18f));
+        if(tail>0){
+            // Beside wider figures, the unit stays next to its number.
+            if(row.cells.isEmpty())c.right(row.tail,x+width-11,y+15,14,true,blend(row.color,WHITE,.18f));
+            else c.text(row.tail,x+44+c.width(name,16,true),y+15,14,true,blend(row.color,WHITE,.18f));
+        }
+        float left=x+CELL_PAD;
+        for(var cell:row.cells){
+            if(opacity<.5f){
+                c.text(cell.value,left,y+39.5f,16,true,0x090909,.94f);
+                c.text(cell.label,left,y+56.5f,13,false,0x090909,.94f);
+            }
+            c.text(cell.value,left,y+38,16,true,BODY);
+            c.text(cell.label,left,y+55,13,false,SUB);
+            left+=width(c,cell)+CELL_GAP;
+        }
     }
     private void render(Minecraft mc,GuiGraphicsExtractor g){
         // Privacy mode leaves only short messages, such as the one that confirms the switch.
