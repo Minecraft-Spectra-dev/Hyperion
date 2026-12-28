@@ -27,7 +27,7 @@ public final class PanelScreen extends ClientScreen {
     private static final Map<Integer,List<Section>> sections=Map.of(
         HUD,List.of(new Section("group.basic","fps","ping","speed","privacy"),
             new Section("group.world","coordinates","facing","clock","sunset","biome"),
-            new Section("group.style","hud_scale","hud_opacity","hud_right","jade_style")),
+            new Section("group.style","hud_scale","hud_opacity","hud_right","jade_style","frame_edit","jade_edit")),
         SURVIVAL,List.of(new Section("group.gear","durability","vitals","gear_warn","gear_limit","slot_numbers","unbreaking_factor"),
             new Section("group.effects","effects","detailed","effect_warn","effect_limit")),
         ASSIST,List.of(new Section("group.visual","gamma_override","gamma_percent","steady_light","steady_vision","no_view_bob","no_damage_tilt"),
@@ -360,6 +360,7 @@ public final class PanelScreen extends ClientScreen {
                     case "gear_limit"->"剩余耐久 装备";
                     case "coordinates"->"位置 坐标 xyz";
                     case "jade_style"->"玉 Jade 方块信息框 框体 HUD 边框 overlay";
+                    case "frame_edit","jade_edit"->FrameScreen.terms(t.key.equals("jade_edit"));
                     case "vitals"->"血量 饱食度 health food";
                     default->"";
                 };

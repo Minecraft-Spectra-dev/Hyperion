@@ -15,6 +15,9 @@ public final class VoxLumen {
     private static volatile Object preview;
     public static Object preview(){return preview;}
     static void clear(){preview=null;}
+    public static boolean showingTransfer(){
+        return Minecraft.getInstance().gui.screen() instanceof VoxPanel panel&&panel.filesOpen();
+    }
 
     private static final String NATIVE="dev.voxlumen.SettingsScreen";
     private static Screen nativeRequest;
@@ -31,6 +34,12 @@ public final class VoxLumen {
                 VoxLumen.class.getResourceAsStream("/assets/hyperion/compat/voxlumen.json")){
             if(in==null)throw new FileNotFoundException(DESCRIPTION);
             var json=JsonParser.parseReader(new InputStreamReader(in,StandardCharsets.UTF_8)).getAsJsonObject();
+            if(source.isPresent()&&nativeAvailable())try{
+                json=VoxMenus.arrange(config,nativeConstructor().getDeclaringClass(),json);
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError failure){
+                // A new screen implementation must not break an otherwise usable descriptor.
+                HyperionClient.report(failure);
+            }
             return new VoxSchema(config,json,source.isEmpty());
         }
     }

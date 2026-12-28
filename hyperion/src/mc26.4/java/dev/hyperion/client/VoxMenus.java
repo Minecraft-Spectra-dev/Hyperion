@@ -15,10 +15,11 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 /** Read the renderer's own page tree on the client thread, without installing a screen or firing a button. */
 final class VoxMenus {
     private static final String PAGE="voxlumen.page.";
+    private static final String SECTION="voxlumen.section.";
     private final Constructor<? extends Screen> page;
     private final Properties initial;
 
-    static VoxSchema discover(Class<?> config,Class<? extends Screen> screen) throws ReflectiveOperationException {
+    private static VoxMenus reader(Class<?> config,Class<? extends Screen> screen) throws ReflectiveOperationException {
         Constructor<? extends Screen> ctor;
         Method properties;
         try{
@@ -27,11 +28,79 @@ final class VoxMenus {
         }catch(NoSuchMethodException oldVersion){return null;}
         ctor.setAccessible(true);
         properties.setAccessible(true);
-        var menu=new VoxMenus(ctor,(Properties)properties.invoke(config.getMethod("defaults").invoke(null)));
+        return new VoxMenus(ctor,(Properties)properties.invoke(config.getMethod("defaults").invoke(null)));
+    }
+    static VoxSchema discover(Class<?> config,Class<? extends Screen> screen) throws ReflectiveOperationException {
+        var menu=reader(config,screen);
+        if(menu==null)return null;
         var spec=new JsonObject();
         spec.addProperty("version",1);
         spec.add("menus",menu.menus());
         return new VoxSchema(config,spec,false);
+    }
+
+    // Some builds ship the previous five-page descriptor alongside a finer native layout.
+    // Only take ordering from native widgets. Never infer values or permissions over the descriptor.
+    static JsonObject arrange(Class<?> config,Class<? extends Screen> screen,JsonObject spec) throws ReflectiveOperationException {
+        var tree=reader(config,screen);
+        if(tree==null||spec.get("version").getAsInt()!=1)return spec;
+        var old=spec.getAsJsonArray("menus");
+        var pages=new LinkedHashSet<String>();
+        for(var w:tree.widgets("")){
+            String label=key(w.getMessage());
+            if(label.startsWith(PAGE))pages.add(label);
+        }
+        if(pages.size()<=old.size())return spec;
+        var pending=new LinkedHashMap<String,JsonObject>();
+        for(var m:old)for(var g:m.getAsJsonObject().getAsJsonArray("groups"))
+            for(var o:g.getAsJsonObject().getAsJsonArray("options")){
+                var option=o.getAsJsonObject();
+                String property=option.get(option.has("property")?"property":"id").getAsString();
+                if(pending.putIfAbsent(property,option)!=null)return spec;
+            }
+        var menus=new JsonArray();
+        int declared=pending.size(),sections=0;
+        for(String label:pages){
+            String id=label.substring(PAGE.length());
+            var menu=node(id,label,"groups");
+            var groups=menu.getAsJsonArray("groups");
+            var group=node("@direct","","options");
+            for(var widget:tree.widgets(id)){
+                String title=key(widget.getMessage());
+                if(title.startsWith(SECTION)){
+                    group=node(title.substring(SECTION.length()),title,"options");
+                    sections++;
+                    continue;
+                }
+                String property;
+                if(widget instanceof AbstractCycleButton<?> button){
+                    String name=key((Component)field(AbstractCycleButton.class,button,"name"));
+                    if(!name.startsWith("voxlumen."))continue;
+                    property=name.substring("voxlumen.".length());
+                    if(property.equals("mode")&&button.getValue() instanceof Enum<?>)property="reconstruction";
+                }else if(widget instanceof AbstractSliderButton){
+                    property=(String)field(widget.getClass(),widget,"key");
+                }else continue;
+                var desc=pending.remove(property);
+                if(desc==null)continue;
+                var options=group.getAsJsonArray("options");
+                if(options.isEmpty())groups.add(group);
+                options.add(desc);
+            }
+            if(!groups.isEmpty())menus.add(menu);
+        }
+        if(sections==0||menus.size()<=old.size()||pending.size()*2>=declared)return spec;
+        if(!pending.isEmpty()){
+            var other=node("_unplaced","hyperion.vox.other","groups");
+            var group=node("_unplaced","","options");
+            pending.values().forEach(group.getAsJsonArray("options")::add);
+            other.getAsJsonArray("groups").add(group);
+            menus.add(other);
+        }
+        var arranged=new JsonObject();
+        arranged.add("version",spec.get("version"));
+        arranged.add("menus",menus);
+        return arranged;
     }
 
     private VoxMenus(Constructor<? extends Screen> page,Properties initial){
@@ -74,7 +143,11 @@ final class VoxMenus {
             JsonArray direct=null;
             for(var w:widgets(id)){
                 String name=key(w.getMessage());
-                if(name.startsWith(PAGE)){
+                if(name.startsWith(SECTION)){
+                    var group=node(name.substring(SECTION.length()),name,"options");
+                    direct=group.getAsJsonArray("options");
+                    groups.add(group);
+                }else if(name.startsWith(PAGE)){
                     direct=null;
                     var group=node(name.substring(PAGE.length()),name,"options");
                     for(var option:widgets(name.substring(PAGE.length())))

@@ -51,6 +51,8 @@ final class Catalog {
         link(APPEARANCE,"tip_edit","@option.tip_edit","@option.tip_edit.hint","layers",0xffbb7c,s->mc.gui.setScreen(new DetailScreen(s,true)));
         link(APPEARANCE,"home_edit","@option.home_edit","@option.home_edit.hint","home",0x6fe0ba,s->mc.gui.setScreen(new LayoutScreen(s,HyperionClient.hud,true)));
         link(HOME,"edit_layout","@option.edit_layout","@option.edit_layout.hint","layout",0x57d7be,s->mc.gui.setScreen(new LayoutScreen(s,HyperionClient.hud)));
+        link(HUD,"frame_edit","@option.frame_edit","@option.frame_edit.hint","palette",0xf6b67b,s->mc.gui.setScreen(new FrameScreen(s,false)));
+        link(HUD,"jade_edit","@option.jade_edit","@option.jade_edit.hint","cube",0x6ce1b4,s->mc.gui.setScreen(new FrameScreen(s,true)));
         link(Tools.MUSIC,"lyrics_folder","@option.lyrics_folder","@option.lyrics_folder.hint","folder",0xffcb81,s->s.openLyrics());
         optional(VOX,"@option.voxlumen","@option.voxlumen.hint",VOX,0x5ac5ee,VoxLumen::action);
         optional("xaerominimap","@option.xaerominimap","@option.xaerominimap.hint","radar",MINI,ModScreens::minimap);

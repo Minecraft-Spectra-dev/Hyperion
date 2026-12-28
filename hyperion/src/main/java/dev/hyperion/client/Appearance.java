@@ -66,6 +66,7 @@ final class Appearance {
     static {
         defaults.putAll(HudSettings.defaults);
         defaults.putAll(Tools.defaults);
+        FrameStyle.defaults(defaults);
     }
     private final Path file;
     private final Map<String,Object> current=new LinkedHashMap<>(defaults);
@@ -101,7 +102,7 @@ final class Appearance {
     }
     private static int bounded(String key,int n){
         for(var t:Tools.items)if(t.key().equals(key)&&t.slider())return Math.clamp(n,t.lo(),t.hi());
-        return key.equals("hud_scale")?Math.clamp(n,65,150):Math.clamp(n,0,100);
+        return key.equals("hud_scale")?Math.clamp(n,65,150):Math.clamp(n,0,FrameStyle.limit(key));
     }
     Object get(String key){return current.get(key);}
     boolean enabled(String key){return Boolean.TRUE.equals(get(key));}
@@ -113,7 +114,34 @@ final class Appearance {
         Object base=defaults.get(key);
         if(base==null||!base.getClass().isInstance(value))throw new IllegalArgumentException(key);
         if(value instanceof Integer i)value=bounded(key,i);
-        if(!Objects.equals(current.put(key,value),value))dirty=true;
+        if(!Objects.equals(current.put(key,value),value)){
+            dirty=true;
+            if(FrameStyle.affects(key))hudFrame=jadeFrame=null;
+        }
+    }
+    private FrameStyle hudFrame,jadeFrame;
+    FrameStyle frame(boolean jade){
+        if(jade&&!enabled("jade_follow")){
+            if(jadeFrame==null)jadeFrame=new FrameStyle(this,true);
+            return jadeFrame;
+        }
+        if(hudFrame==null)hudFrame=new FrameStyle(this,false);
+        return hudFrame;
+    }
+    void saveFrames(Map<String,Object> updates)throws IOException{
+        var previous=new LinkedHashMap<>(current);
+        var before=(Properties)properties.clone();
+        boolean pending=dirty;
+        try{
+            updates.forEach(this::set);
+            save();
+        }catch(IOException|RuntimeException ex){
+            properties.clear();properties.putAll(before);
+            current.clear();current.putAll(previous);
+            hudFrame=jadeFrame=null;
+            dirty=pending;
+            throw ex;
+        }
     }
     private static final Set<String> removed=Set.of("gui_scale","minimap","map_rotate","map_radius","map_size",
         "map_cardinals","map_shade","crosshair","aim_color","aim_size","aim_gap","aim_width",

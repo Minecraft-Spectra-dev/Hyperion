@@ -204,7 +204,7 @@ final class InfoHud {
     }
 
     static int portalCoord(double value,boolean toNether){return (int)Math.floor(toNether?value/8:value*8);}
-    private float width(Canvas c,Row r){
+    private static float width(Canvas c,Row r){
         return Math.max(92,(float)Math.ceil(46+c.width(r.label,16,true)+(r.tail.isEmpty()?0:c.width(r.tail,14,true)+10)));
     }
     private record Block(Box box,List<Row> rows,boolean right){}
@@ -308,23 +308,26 @@ final class InfoHud {
                 int index=0;
                 for(Row row:block.rows){
                     float width=Math.min(ww,width(c,row));
-                    drawRow(c,row,block.right?ww-width:0,35*index++,width,b.key().endsWith("_warn"),editing);
+                    drawRow(c,row,block.right?ww-width:0,35*index++,width,b.key().endsWith("_warn"),settings.frame(false));
                 }
             }
             c.restore();
         }
         return boxes;
     }
-    private void drawRow(Canvas c,Row row,float x,float y,float width,boolean warning,boolean editing){
+    static void sample(Canvas c,FrameStyle style,float x,float y,String icon,String label,String tail,int color){
+        Row row=new Row(icon,null,label,tail,color);
+        drawRow(c,row,x,y,width(c,row),false,style);
+    }
+    private static void drawRow(Canvas c,Row row,float x,float y,float width,boolean warning,FrameStyle style){
         float tail=row.tail.isEmpty()?0:c.width(row.tail,14,true)+10;
         String name=c.fit(row.label,16,true,Math.max(14,width-tail-45));
-        float opacity=settings.percent("hud_opacity")*.01f;
-        if(editing)opacity=Math.max(.64f,opacity);
+        float opacity=style.opacity();
         if(warning)opacity=Math.max(.85f,opacity);
         if(warning){
             c.sliced("hudBg",x,y,width,30,9,0x38231e,opacity);
             c.sliced("hudRim",x,y,width,30,9,row.color,.58f*opacity);
-        }else HudPlate.draw(c,x,y,width,30,opacity);
+        }else HudPlate.draw(c,x,y,width,30,style,opacity);
         if(row.sprite!=null){
             c.translate(x+7,y+5);
             c.g.blitSprite(GuiDraw.TEXTURED,row.sprite,0,0,20,20);
@@ -337,7 +340,7 @@ final class InfoHud {
             c.text(name,x+34,y+16.5f,16,true,0x090909,.94f);
             if(tail>0)c.right(row.tail,x+width-11,y+16.5f,14,true,0x090909);
         }
-        c.text(name,x+34,y+15,16,true,BODY);
+        c.text(name,x+34,y+15,16,true,warning?BODY:style.get(FrameStyle.Field.INK));
         if(tail>0)c.right(row.tail,x+width-11,y+15,14,true,blend(row.color,WHITE,.18f));
     }
     private void render(Minecraft mc,GuiGraphicsExtractor g){

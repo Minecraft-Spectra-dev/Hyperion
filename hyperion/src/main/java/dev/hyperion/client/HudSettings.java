@@ -9,7 +9,7 @@ final class HudSettings {
         Map.entry("fps",true),Map.entry("effects",true),Map.entry("coordinates",false),
         Map.entry("facing",false),Map.entry("speed",false),Map.entry("ping",false),
         Map.entry("detailed",true),Map.entry("hud_right",false),Map.entry("hud_scale",100),
-        Map.entry("hud_opacity",70),Map.entry("durability",false),Map.entry("vitals",false),
+        Map.entry("durability",false),Map.entry("vitals",false),
         Map.entry("clock",false),Map.entry("sunset",false),Map.entry("biome",false),Map.entry("jade_style",true));
     static final List<Item> items=List.of(
         new Item("fps",TAB,"@option.fps","@option.fps.hint"),

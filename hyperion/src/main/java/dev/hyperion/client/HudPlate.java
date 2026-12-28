@@ -55,7 +55,11 @@ public final class HudPlate {
         if(top!=y&&top+h<=mc.getWindow().getGuiScaledHeight())r.hyperion$y(top);
     }
     private HudPlate(){}
-    static void draw(Canvas c,float x,float y,float w,float h,float opacity){
+    static void draw(Canvas c,float x,float y,float w,float h,FrameStyle style,float opacity){
+        if(!style.classic()){
+            FrameSkin.draw(c,x,y,w,h,style,opacity);
+            return;
+        }
         c.sliced("hudBg",x,y,w,h,9,0x101010,opacity);
         c.sliced("hudRim",x,y,w,h,9,Canvas.WHITE,.21f*opacity);
     }
@@ -69,11 +73,12 @@ public final class HudPlate {
         float scale=HudLayout.scale(mc)*a.percent("hud_scale")*.01f/local;
         // Jade gives its default theme an opacity of .70. Normalize that value once,
         // while preserving its show/hide transition and custom opacity adjustments.
-        float opacity=Canvas.clamp(a.percent("hud_opacity")*.01f*(alpha/.70f));
+        var style=a.frame(true);
+        float opacity=Canvas.clamp(style.opacity()*(alpha/.70f));
         m.pushMatrix();
         try{
             m.translate(x,y).scale(scale);
-            draw(new Canvas(g,mc.font),0,0,w/scale,h/scale,opacity);
+            draw(new Canvas(g,mc.font),0,0,w/scale,h/scale,style,opacity);
         }finally{m.popMatrix();}
         return true;
     }

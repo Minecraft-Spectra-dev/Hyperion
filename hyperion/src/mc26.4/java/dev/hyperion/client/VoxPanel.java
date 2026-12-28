@@ -18,10 +18,13 @@ import dev.hyperion.client.VoxSchema.Choice;
 
 /** One layout for drawing, hit testing and keyboard traversal, including newly discovered options. */
 final class VoxPanel extends ClientScreen {
-    static final int W=332,H=600,TOP=60,BOTTOM=529,VIEW=BOTTOM-TOP;
+    static final int W=332,H=630,TOP=58,BOTTOM=565;
     // The content origin stays fixed. The menu occupies the negative X range.
-    static final int RAIL=60,NAV_END=H-10,ROW=58,NAV_VIEW=NAV_END-TOP;
-    private static boolean left;
+    static final int RAIL=68,NAV_END=H-10,ROW=55,NAV_VIEW=NAV_END-TOP;
+    private static boolean left=true;
+    private VoxTools tools;
+    private VoxPresets presets;
+    private boolean toolCheck;
     private final Screen parent;
     private final VoxSchema api;
     private final Map<String,Object> initial,draft;
@@ -40,7 +43,8 @@ final class VoxPanel extends ClientScreen {
     private Object currentMode,currentAlgorithm;
     private String resolution="";
     float ox,oy,k;
-    enum Part { GROUP,ESTIMATE,LABEL,CHOICE,NUMBER,SWITCH,TAB,FAVORITE,NATIVE,SIDE,FOLD,RESET,CANCEL,SAVE }
+    enum Part { GROUP,ESTIMATE,LABEL,CHOICE,NUMBER,SWITCH,TAB,FAVORITE,NATIVE,SIDE,FOLD,RESET,CANCEL,SAVE,
+        LIBRARIES,IMPORT,EXPORT }
     final class Control {
         final Part part;
         final Field field;
@@ -52,7 +56,12 @@ final class VoxPanel extends ClientScreen {
             this.part=part;this.field=field;this.value=value;this.x=x;this.y=y;this.w=w;this.h=h;
             body=switch(part){case GROUP,ESTIMATE,LABEL,CHOICE,NUMBER,SWITCH->true;default->false;};
         }
-        boolean enabled(){return part!=Part.LABEL&&part!=Part.ESTIMATE&&!locked(field)&&!(part==Part.NATIVE&&dirty());}
+        boolean enabled(){
+            if(tools!=null&&tools.pending()&&switch(part){
+                case LIBRARIES,IMPORT,EXPORT,NATIVE,SAVE->true;default->false;
+            })return false;
+            return part!=Part.LABEL&&part!=Part.ESTIMATE&&!locked(field)&&!(part==Part.NATIVE&&dirty());
+        }
         boolean hit(float mx,float my){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
     }
     final List<Control> controls=new ArrayList<>();
@@ -134,11 +143,13 @@ final class VoxPanel extends ClientScreen {
                 return y+40;
             }
             if(!ownTitle){
-                add(Part.LABEL,f,null,18,y,296,32);
-                y+=32;
+                add(Part.LABEL,f,null,18,y,296,29);
+                y+=29;
             }
-            for(int i=0;i<values.size();i++)add(Part.CHOICE,f,values.get(i),18+i%2*151,y+i/2*38,145,35);
-            y+=(values.size()+1)/2*38;
+            int columns=values.size()%3==0&&values.stream().allMatch(v->display(f,v).length()<=9)?3:2;
+            int step=302/columns;
+            for(int i=0;i<values.size();i++)add(Part.CHOICE,f,values.get(i),18+i%columns*step,y+i/columns*37,step-6,32);
+            y+=(values.size()+columns-1)/columns*37;
             if(f.key().equals("reconstruction")){
                 add(Part.ESTIMATE,f,null,18,y,296,28);
                 y+=27;
@@ -146,7 +157,7 @@ final class VoxPanel extends ClientScreen {
             return y;
         }
         Part kind=f.kind()==Kind.NUMBER?Part.NUMBER:Part.SWITCH;
-        int h=kind==Part.NUMBER?54:48;
+        int h=kind==Part.NUMBER?(menu().id().equals("color")?41:53):42;
         add(kind,f,null,18,y,296,h);
         return y+h;
     }
@@ -161,8 +172,8 @@ final class VoxPanel extends ClientScreen {
         int cell=switch(id){
             case "quality","graphics"->0;
             case "lighting","light"->1;
-            case "water"->2;
-            case "clouds"->3;
+            case "water","waves"->2;
+            case "clouds","cloudLayers"->3;
             case "grading"->4;
             default->-1;
         };
@@ -172,6 +183,13 @@ final class VoxPanel extends ClientScreen {
             c.g.blit(GuiDraw.TEXTURED,ICONS,0,0,cell*64f,0f,64,64,320,64,color|Math.round(255*clamp(c.alpha))<<24);
             c.restore();
         }else switch(id){
+            case "upscaling"->c.icon("view",x,y,21,color);
+            case "shadows"->c.icon("sun",x,y,21,color);
+            case "volumes"->c.icon("rays",x,y,21,color);
+            case "materials"->c.icon("cube",x,y,21,color);
+            case "sky"->c.icon("orbit",x,y,21,color);
+            case "exposure"->c.icon("exposure",x,y,21,color);
+            case "color"->c.icon("palette",x,y,21,color);
             case "nature"->c.icon("biome",x,y,21,color);
             case "budget","performance"->c.icon("gauge",x,y,21,color);
             case "debug","diagnostics"->c.icon("speedometer",x,y,21,color);
@@ -179,6 +197,8 @@ final class VoxPanel extends ClientScreen {
         }
     }
     private boolean hasRail(){return !folded&&api.menus.size()>1;}
+    private int top(){return tools==null?TOP:TOP+46;}
+    private int view(){return BOTTOM-top();}
     private void tabs(){
         if(!hasRail())return;
         for(int i=0;i<api.menus.size();i++)
@@ -195,24 +215,33 @@ final class VoxPanel extends ClientScreen {
         controls.clear();
         drag=focus=hover=pressed=null;
         scrollDrag=navDrag=false;
-        int y=TOP+1;
+        int y=top()+1;
         if(!folded){
             tabs();
+            if(tools!=null){
+                add(Part.LIBRARIES,null,null,18,63,102,34);
+                add(Part.IMPORT,null,null,126,63,91,34);
+                add(Part.EXPORT,null,null,223,63,91,34);
+            }
             for(var group:menu().groups()){
                 if(!group.label().isEmpty()&&(menu().groups().size()>1||!group.label().equals(menu().label()))){
-                    add(Part.GROUP,null,group,18,y,296,36);
-                    y+=37;
+                    add(Part.GROUP,null,group,18,y,296,35);
+                    y+=36;
                     if(collapsed.contains(group))continue;
                 }
-                for(Field f:group.fields())y=row(f,y,group.fields().size()==1&&f.item().label().equals(group.label()));
-                y+=3;
+                for(Field f:group.fields()){
+                    boolean redundant=group.fields().size()==1&&f.item().label().equals(group.label())
+                        ||tools!=null&&group.id().equals("upscaling")&&f.key().equals("upscaler");
+                    y=row(f,y,redundant);
+                }
+                y+=5;
             }
             add(Part.FAVORITE,null,null,hasRail()?112:156,6,26,26);
             if(nativeAvailable)add(Part.NATIVE,null,null,204,12,34,34);
             add(Part.SIDE,null,null,242,12,34,34);
-            add(Part.RESET,null,null,18,544,42,40);
-            add(Part.CANCEL,null,null,83,544,99,40);
-            add(Part.SAVE,null,null,190,544,124,40);
+            add(Part.RESET,null,null,18,BOTTOM+12,42,40);
+            add(Part.CANCEL,null,null,83,BOTTOM+12,99,40);
+            add(Part.SAVE,null,null,190,BOTTOM+12,124,40);
         }
         add(Part.FOLD,null,null,280,12,34,34);
         limit=Math.max(0,y-BOTTOM);
@@ -235,22 +264,35 @@ final class VoxPanel extends ClientScreen {
     @Override protected void init(){
         cancelDrag();
         peek=false;
+        toolCheck=true;
         layout();
     }
     private void layout(){
-        float margin=Math.max(36,height*.10f);
+        float margin=height*.065f;
         int extra=api.menus.size()>1?RAIL:0;
-        k=Math.min((height-2*margin)/H,width*.39f/(W+extra+24));
+        k=Math.min((height-2*margin)/H,width*.435f/(W+extra+24));
         k=Math.max(.01f,Math.min(k,1.55f/minecraft.getWindow().getGuiScale()));
         float gap=14+30*(open-1);
         ox=left?(gap+(hasRail()?RAIL:0))*k:width-(W+gap)*k;
         oy=(height-H*k)*.5f;
     }
+    static boolean onLeft(){return left;}
+    private void connectTools(){
+        var bridge=VoxTools.connect(this);
+        if(bridge==null)return;
+        tools=bridge;
+        presets=new VoxPresets(bridge,font);
+        remember();
+        rebuild();
+    }
     @Override void drawBackground(GuiGraphicsExtractor g,int mx,int my,float delta){
         if(minecraft.level==null)panorama(g,delta);
     }
     @Override boolean hidesInfoHud(){return true;}
-    @Override public void removed(){VoxLumen.clear();}
+    @Override public void removed(){
+        if(presets!=null)presets.close();
+        VoxLumen.clear();
+    }
     @Override public void onClose(){
         VoxLumen.clear();minecraft.gui.setScreen(parent);
     }
@@ -291,6 +333,13 @@ final class VoxPanel extends ClientScreen {
                 return;
             }
             case SIDE->{left=!left;start=System.nanoTime();layout();return;}
+            case LIBRARIES,IMPORT,EXPORT->{
+                try{
+                    if(b.part==Part.LIBRARIES)tools.libraries(this);
+                    else presets.open(b.part==Part.EXPORT);
+                }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){failure(ex);}
+                return;
+            }
             case FOLD->{remember();folded=!folded;rebuild();layout();return;}
             case TAB->{switchTab((int)b.value);return;}
             case GROUP->{
@@ -357,22 +406,29 @@ final class VoxPanel extends ClientScreen {
         }
         for(var b:controls){
             if(b.part==Part.TAB)continue;
-            if(b.body&&(y<TOP||y>=BOTTOM))continue;
+            if(b.body&&(y<top()||y>=BOTTOM))continue;
             if(b.hit(x,b.body?y+scroll:y))return b;
         }
         return null;
     }
-    private float thumb(){return Math.max(40,VIEW*VIEW/(VIEW+limit));}
+    private float thumb(){return Math.max(40,view()*view()/(view()+limit));}
     private float navThumb(){return Math.max(32,NAV_VIEW*NAV_VIEW/(float)(NAV_VIEW+navLimit));}
     private float navThumbY(){return TOP+navScroll/Math.max(1,navLimit)*(NAV_VIEW-navThumb());}
     private void moveNav(double my){
         navScroll=navTarget=navLimit*clamp((float)(((my-oy)/k-TOP-grab)/(NAV_VIEW-navThumb())));
     }
-    private float thumbY(){return TOP+scroll/Math.max(1,limit)*(VIEW-thumb());}
+    private float thumbY(){return top()+scroll/Math.max(1,limit)*(view()-thumb());}
     private void scrollBar(double my){
-        scroll=target=limit*clamp((float)(((my-oy)/k-TOP-grab)/(VIEW-thumb())));
+        scroll=target=limit*clamp((float)(((my-oy)/k-top()-grab)/(view()-thumb())));
     }
+    boolean filesOpen(){return presets!=null&&presets.visible();}
+    private float fileX(double x){return (float)((x-ox)/k)+RAIL;}
+    private float fileY(double y){return (float)((y-oy)/k);}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
+        if(filesOpen()){
+            if(e.button()==MOUSE_BUTTON_LEFT)presets.press(fileX(e.x()),fileY(e.y()),twice,e.hasShiftDown());
+            return true;
+        }
         if(drag!=null||scrollDrag||navDrag||peek)return true;
         Control b=hit(e.x(),e.y());
         focus=null;
@@ -391,19 +447,20 @@ final class VoxPanel extends ClientScreen {
             return true;
         }
         target=scroll;
-        if(limit>0&&x>=315&&x<=331&&y>=TOP&&y<BOTTOM){
+        if(limit>0&&x>=315&&x<=331&&y>=top()&&y<BOTTOM){
             scrollDrag=true;
             grab=y>=thumbY()&&y<=thumbY()+thumb()?y-thumbY():thumb()/2;
             scrollBar(e.y());return true;
         }
         if(b==null||!b.enabled())return true;
         if(b.part==Part.NUMBER){
-            if(y+scroll-b.y<26)return true;
+            if(y+scroll-b.y<b.h*.5f)return true;
             drag=b;beforeDrag=draft.get(b.field.key());move(e.x());
         }else pressed=b;
         return true;
     }
     @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy){
+        if(filesOpen()){presets.drag(fileX(e.x()),fileY(e.y()));return true;}
         if(navDrag)moveNav(e.y());
         else if(scrollDrag)scrollBar(e.y());
         else if(drag!=null)move(e.x());
@@ -411,6 +468,7 @@ final class VoxPanel extends ClientScreen {
     }
     @Override public boolean mouseReleased(MouseButtonEvent e){
         if(e.button()!=MOUSE_BUTTON_LEFT)return true;
+        if(filesOpen()){presets.release(fileX(e.x()),fileY(e.y()));return true;}
         Control b=pressed;
         pressed=null;scrollDrag=navDrag=false;
         if(drag!=null){move(e.x());drag=null;preview();}
@@ -418,6 +476,7 @@ final class VoxPanel extends ClientScreen {
         return true;
     }
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy){
+        if(filesOpen()){presets.scroll(fileX(x),fileY(y),dy);return true;}
         if(drag!=null||scrollDrag||navDrag||dy==0||peek||folded)return true;
         double px=(x-ox)/k,py=(y-oy)/k;
         if(px<0){
@@ -428,7 +487,7 @@ final class VoxPanel extends ClientScreen {
             }
             return true;
         }
-        if(px>=W||py<TOP||py>=BOTTOM)return true;
+        if(px>=W||py<top()||py>=BOTTOM)return true;
         Control under=hit(x,y);
         if(limit>0){
             target=Math.clamp(target-(float)dy*58,0f,limit);
@@ -442,11 +501,12 @@ final class VoxPanel extends ClientScreen {
         focus=b;
         if(b.part==Part.TAB){reveal((int)b.value);return;}
         if(!b.body)return;
-        if(b.y<target+TOP)target=b.y-TOP;
+        if(b.y<target+top())target=b.y-top();
         else if(b.y+b.h>target+BOTTOM)target=b.y+b.h-BOTTOM;
         target=Math.clamp(target,0,limit);
     }
     @Override public boolean keyPressed(KeyEvent e){
+        if(filesOpen()){presets.key(e);return true;}
         int key=e.key();
         if(drag!=null||scrollDrag||navDrag){
             if(key==KEY_ESCAPE)cancelDrag();
@@ -455,7 +515,7 @@ final class VoxPanel extends ClientScreen {
         if(key==KEY_ESCAPE){onClose();return true;}
         if(key==KEY_P&&!e.hasControlDown()&&!e.hasAltDown()){peek=true;return true;}
         if(peek)return true;
-        if(e.hasControlDown()&&key==KEY_S){apply();return true;}
+        if(e.hasControlDown()&&key==KEY_S){if(tools==null||!tools.pending())apply();return true;}
         if(key==KEY_TAB&&e.hasControlDown()){
             switchTab(tab+(e.hasShiftDown()?-1:1));return true;
         }
@@ -487,16 +547,34 @@ final class VoxPanel extends ClientScreen {
         if(key==KEY_RETURN||key==KEY_NUMPADENTER||key==KEY_SPACE){
             if(focus!=null)activate(focus);
             else if(folded)activate(controls.getFirst());
-            else if(key!=KEY_SPACE)apply();
+            else if(key!=KEY_SPACE&&(tools==null||!tools.pending()))apply();
             return true;
         }
         return super.keyPressed(e);
     }
     @Override public boolean keyReleased(KeyEvent e){
+        if(filesOpen())return true;
         if(e.key()==KEY_P){peek=false;return true;}
         return super.keyReleased(e);
     }
-    @Override public void tick(){if(!minecraft.isWindowActive()){peek=false;cancelDrag();}}
+    @Override public boolean charTyped(CharacterEvent e){
+        if(filesOpen()){presets.type(e);return true;}
+        return super.charTyped(e);
+    }
+    @Override public void tick(){
+        if(!minecraft.isWindowActive()){peek=false;cancelDrag();}
+        if(tools!=null)try{
+            // VoxLumen advances its pending file chooser and IO job at the tail of tick().
+            if(tools.update())presets.tick();
+            else detachTools();
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){
+            detachTools();failure(ex);
+        }
+    }
+    private void detachTools(){
+        presets.close();presets=null;tools=null;
+        remember();rebuild();
+    }
 
     private String hint(Control b){
         return switch(b.part){
@@ -510,6 +588,9 @@ final class VoxPanel extends ClientScreen {
             case RESET->tr("reset");
             case FAVORITE->tr(favorite?"unfavorite":"favorite");
             case NATIVE->dirty()?tr("pending"):tr("original");
+            case LIBRARIES->tools.caption()+"  ·  "+local("hint.lib.manage","");
+            case IMPORT->local("hint.preset.import",tr("import"));
+            case EXPORT->local("hint.preset.export",tr("export"));
             default->{
                 if(b.field==null)yield "";
                 if(locked(b.field))yield tr("titleOnly");
@@ -544,6 +625,11 @@ final class VoxPanel extends ClientScreen {
         for(int i=0;i<lines.size();i++)c.centered(lines.get(i),x+w/2,y+16+18*i,14,false,WHITE,w-16);
     }
     @Override void drawPage(GuiGraphicsExtractor g,int mx,int my){
+        if(toolCheck){
+            toolCheck=false;
+            if(tools==null)connectTools();
+        }
+        ModernText.beginFrame();
         long now=System.nanoTime();
         float dt=Math.clamp((now-last)*1e-9f,0f,.1f);
         last=now;
@@ -561,7 +647,7 @@ final class VoxPanel extends ClientScreen {
         if(Math.abs(navScroll-navTarget)<.03f)navScroll=navTarget;
         if(Math.abs(indicator-tab)<.001f)indicator=tab;
         if(Math.abs(scroll-target)<.03f)scroll=target;
-        Control next=hit(mx,my);
+        Control next=filesOpen()?null:hit(mx,my);
         if(next!=hover){hover=next;hoverStart=now;}
         if(hover!=null&&hover.enabled()||drag!=null||scrollDrag||navDrag)g.requestCursor(CursorTypes.POINTING_HAND);
         int tint=prefs.hue().rgb,ink=blend(tint,WHITE,.53f),fill=prefs.hue().fill;
@@ -572,6 +658,11 @@ final class VoxPanel extends ClientScreen {
         for(int i=7;i>0;i--)c.sliced("hudBg",-extra-i,3-i,W+extra+2*i,h+2*i,9,0,.008f*(8-i));
         c.sliced("hudBg",-extra,0,W+extra,h,9,0x181819,.978f-prefs.percent("transparency")*.0016f);
         c.sliced("hudRim",-extra,0,W+extra,h,9,WHITE,.185f);
+        if(filesOpen()){
+            c.translate(-RAIL,0);
+            presets.draw(c,fileX(mx),fileY(my),ink,fill,easing);
+            c.restore();c.restore();ModernText.flush();return;
+        }
         if(hasRail())paintRail(c,tint,ink,fill,speed);
         int logo=hasRail()?-RAIL/2:35,name=hasRail()?18:62;
         c.sliced("tile",logo-17,12,34,34,10,0x5ac5ee,.11f);
@@ -590,16 +681,21 @@ final class VoxPanel extends ClientScreen {
         }
         c.bounded(title(menu()),name,40,13,true,SUB,room);
         if(!folded){
-            c.line(19,TOP-2,294,1,WHITE,.09f);
+            c.line(19,top()-2,294,1,WHITE,.09f);
             c.line(19,BOTTOM,294,1,WHITE,.09f);
             if(limit>0){
-                c.verticalRail(320,TOP,4,VIEW,WHITE,.12f);
+                c.verticalRail(320,top(),4,view(),WHITE,.12f);
                 c.verticalRail(320,thumbY(),4,thumb(),ink,scrollDrag?1:.65f);
             }
         }
-        c.clip(0,TOP,W,BOTTOM);
+        c.clip(0,top(),W,BOTTOM);
         c.translate(0,-scroll);
-        for(var b:controls)if(b.body&&b.y+b.h>TOP+scroll&&b.y<BOTTOM+scroll)paint(c,b,tint,ink,fill,speed);
+        for(var b:controls)if(b.body&&b.y+b.h>top()+scroll&&b.y<BOTTOM+scroll){
+            // The renderer injects its own shortcuts in these two labels on older bridges.
+            if(tools!=null&&b.part==Part.LABEL&&(b.field.key().equals("reconstruction")||b.field.key().equals("upscaler")))
+                paintLabel(c,b);
+            else paint(c,b,tint,ink,fill,speed);
+        }
         c.restore();c.unclip();
         for(var b:controls)if(!b.body&&b.part!=Part.TAB)paint(c,b,tint,ink,fill,speed);
         if(!folded&&(failed||now<favoriteErrorUntil)){
@@ -625,6 +721,9 @@ final class VoxPanel extends ClientScreen {
             c.verticalRail(-4,TOP,2.5f,NAV_VIEW,WHITE,.08f);
             c.verticalRail(-4,navThumbY(),2.5f,navThumb(),SUB,navDrag?1:.55f);
         }
+    }
+    private void paintLabel(Canvas c,Control b){
+        c.bounded(label(b.field),19,b.y+b.h*.5f,15,false,BODY,b.w-2);
     }
     private void paint(Canvas c,Control b,int tint,int ink,int fill,float speed){
         b.hot+=((b==hover||b==focus||b==drag?1:0)-b.hot)*speed;
@@ -658,14 +757,22 @@ final class VoxPanel extends ClientScreen {
             }
             case GROUP->{
                 Group group=(Group)b.value;
-                if(b.y>TOP+2)c.line(19,b.y,294,1,WHITE,.09f);
-                c.bounded(translated(group.label(),group.id()),19,cy,16,true,blend(BODY,ink,b.hot),244);
+                if(b.y>top()+2)c.line(19,b.y,294,1,WHITE,.09f);
+                c.bounded(translated(group.label(),group.id()),19,cy,15.5f,true,blend(ink,WHITE,b.hot),244);
                 if(changed(group))c.icon("dot",280,cy,7,ink);
                 c.icon(collapsed.contains(group)?"next":"chev",303,cy,17,blend(SUB,WHITE,b.hot));
             }
-            case LABEL->{
-                boolean title=b.w>120;
-                c.bounded(label(f),19,cy,title?16:15,title,BODY,title?205:106);
+            case LABEL->paintLabel(c,b);
+            case LIBRARIES,IMPORT,EXPORT->{
+                boolean lib=b.part==Part.LIBRARIES;
+                String name=tr(lib?"libraries":b.part==Part.IMPORT?"import":"export");
+                String icon=lib?"layers":b.part==Part.IMPORT?"folder":"mapExport";
+                if(!b.enabled())c.alpha*=.52f;
+                int color=lib&&tools.missing()?0xffcf84:blend(ink,WHITE,b.hot);
+                c.sliced("smallTab",b.x,b.y,b.w,b.h,10,WHITE,.064f+.065f*b.hot);
+                c.icon(icon,b.x+16,cy,17,color);
+                c.centered(name,cx+10,cy,14,true,BODY,b.w-32);
+                if(lib&&tools.missing())c.icon("dot",b.x+b.w-7,b.y+6,6,color);
             }
             case ESTIMATE->{
                 var win=minecraft.getWindow();
@@ -692,16 +799,21 @@ final class VoxPanel extends ClientScreen {
                 c.draw("knob",261+b.on*22,cy-16,32,32);
             }
             case NUMBER->{
-                float y=b.y+15;
+                float y=b.y+(b.h==41?11:15),trackY=b.y+b.h-11.5f;
                 float amount=clamp((float)((((Number)value).doubleValue()-f.min())/(f.max()-f.min())));
                 c.bounded(label(f),19,y,15,false,BODY,locked(f)?169:180);
                 c.right(c.fit(display(f,value),15,true,105),313,y,15,true,ink);
-                c.rail(27,y+24,278,5,0x535354,1);
-                c.rail(27,y+24,278*amount,5,tint,1);
+                var track=VoxColorTrack.forLabel(f.item().label());
+                if(track==null){
+                    c.rail(27,trackY-2.5f,278,5,0x535354,1);
+                    c.rail(27,trackY-2.5f,278*amount,5,tint,1);
+                }else track.draw(c,27,trackY);
                 float px=27+278*amount;
-                c.icon("circle",px,y+26.5f,25,tint,b.hot*.28f);
-                c.icon("circle",px,y+26.5f,15+b.hot*2,WHITE);
-                c.icon("circle",px,y+26.5f,7,tint);
+                int color=track==null?tint:track.at(amount);
+                c.icon("circle",px,trackY,23,color,b.hot*.28f);
+                if(track!=null)c.icon("circle",px,trackY,17+b.hot*2,0,.56f);
+                c.icon("circle",px,trackY,15+b.hot*2,WHITE);
+                c.icon("circle",px,trackY,track==null?7:9,color);
             }
             case FAVORITE->{
                 c.icon("starDot",cx,cy,26,0xffce74,.14f*b.hot);
