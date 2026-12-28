@@ -71,16 +71,28 @@ public final class VoxLumen {
             mc.gui.setScreen(nativeRequest);
         }finally{nativeRequest=null;}
     }
-    static String resolution(Object mode,int w,int h){
+    static String resolution(Screen owner,Object mode,int w,int h){
+        // A live draft can refine a preset's scale for the selected reconstruction algorithm.
+        try{
+            var host=Class.forName("dev.voxlumen.HyperionPanel$Host");
+            if(host.isInstance(owner)&&(boolean)host.getMethod("vl$managesLibraries").invoke(owner)){
+                Object panel=host.getMethod("vl$qualityPanel").invoke(owner);
+                if(panel!=null){
+                    Method estimate=panel.getClass().getMethod("estimate",int.class,int.class);
+                    return resolution(estimate,panel,w,h);
+                }
+            }
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
         if(mode!=null)try{
             Method estimate=mode.getClass().getDeclaredMethod("estimate",int.class,int.class);
-            if(estimate.trySetAccessible()){
-                Object size=estimate.invoke(mode,w,h);
-                var type=estimate.getReturnType();
-                return type.getMethod("width").invoke(size)+"×"+type.getMethod("height").invoke(size)+"  →  "+w+"×"+h;
-            }
+            if(estimate.trySetAccessible())return resolution(estimate,mode,w,h);
         }catch(ReflectiveOperationException|RuntimeException ignored){}
         return w+"×"+h;
+    }
+    private static String resolution(Method estimate,Object source,int w,int h) throws ReflectiveOperationException {
+        Object size=estimate.invoke(source,w,h);
+        var type=estimate.getReturnType();
+        return type.getMethod("width").invoke(size)+"×"+type.getMethod("height").invoke(size)+"  →  "+w+"×"+h;
     }
     static void preview(VoxSchema api,Map<String,Object> values) throws ReflectiveOperationException {
         preview=api.compose(values);

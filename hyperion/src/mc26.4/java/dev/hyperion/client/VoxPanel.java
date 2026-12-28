@@ -37,7 +37,7 @@ final class VoxPanel extends ClientScreen {
     private float navScroll,navTarget,indicator;
     private final int navLimit;
     private int outW,outH;
-    private Object currentMode;
+    private Object currentMode,currentAlgorithm;
     private String resolution="";
     float ox,oy,k;
     enum Part { GROUP,ESTIMATE,LABEL,CHOICE,NUMBER,SWITCH,TAB,FAVORITE,NATIVE,SIDE,FOLD,RESET,CANCEL,SAVE }
@@ -634,6 +634,14 @@ final class VoxPanel extends ClientScreen {
         float cx=b.x+b.w*.5f,cy=b.y+b.h*.5f;
         float alpha=c.alpha;
         if(locked(f)){
+            if(f.key().equals("frameGenMultiplier")){
+                if(b.part==Part.LABEL){
+                    boolean fixed=draft.get("frameGen") instanceof Enum<?> gen&&gen.name().equals("FSR_FG");
+                    c.bounded(label(f),b.x,cy,15,false,SUB,170);
+                    c.right(fixed?local("multiplier.fixedValue","2×"):"—",312,cy,14,true,SUB);
+                }
+                return;
+            }
             c.alpha*=.52f;
             c.icon("lock",207,b.y+15,14,SUB);
         }
@@ -661,9 +669,10 @@ final class VoxPanel extends ClientScreen {
             }
             case ESTIMATE->{
                 var win=minecraft.getWindow();
-                if(outW!=win.getWidth()||outH!=win.getHeight()||currentMode!=value){
-                    outW=win.getWidth();outH=win.getHeight();currentMode=value;
-                    resolution=VoxLumen.resolution(value,Math.max(1,outW),Math.max(1,outH));
+                Object algorithm=draft.get("upscaler");
+                if(outW!=win.getWidth()||outH!=win.getHeight()||currentMode!=value||currentAlgorithm!=algorithm){
+                    outW=win.getWidth();outH=win.getHeight();currentMode=value;currentAlgorithm=algorithm;
+                    resolution=VoxLumen.resolution(this,value,Math.max(1,outW),Math.max(1,outH));
                 }
                 c.bounded(tr("estimate"),19,cy,13,false,SUB,85);
                 c.right(c.fit(resolution,13,true,204),313,cy,13,true,BODY);
