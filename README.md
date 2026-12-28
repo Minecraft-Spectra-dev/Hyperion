@@ -2,37 +2,50 @@
 
 ![Hyperion · Minecraft 界面自定义模组](docs/Hyperion-06-Landscape.png)
 
-[![Hyperion 0.2.0-beta.4](https://img.shields.io/badge/Hyperion-0.2.0--beta.4-4576D8?style=flat&labelColor=273346)](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/tag/v0.2.0-beta.4)
+[![Hyperion 0.2.0-beta.5](https://img.shields.io/badge/Hyperion-0.2.0--beta.5-4576D8?style=flat&labelColor=273346)](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/tag/v0.2.0-beta.5)
 ![Minecraft 26.3 和 26.4.x](https://img.shields.io/badge/Minecraft-26.3%20%7C%2026.4.x-36865D?style=flat&labelColor=273346)
 ![Fabric](https://img.shields.io/badge/Loader-Fabric-B49259?style=flat&labelColor=273346)
 [![LGPL 3.0](https://img.shields.io/badge/License-LGPL--3.0-7662B5?style=flat&labelColor=273346)](LICENSE)
 
-## 交流群群号：1077956280
-Hyperion 把常用设置、可拖动的 HUD、现代文字排版和音乐灵动岛集中到同一套界面。首次安装可按 **F8** 打开面板，也可以点击标题屏幕或暂停菜单的「选项」进入。已修改的按键沿用玩家自己的绑定。
+**交流群** 1077956280 · [版本记录](https://github.com/Minecraft-Spectra-dev/Hyperion/releases) · [反馈问题](https://github.com/Minecraft-Spectra-dev/Hyperion/issues)
+
+Hyperion 是一款 Fabric 客户端模组。用 **F8** 或标题屏幕、暂停菜单中的「选项」打开面板，调整 HUD 布局、文字、主菜单和游戏辅助功能。升级后沿用已有按键和收藏。
 
 ## 快速开始
 
-使用 Java 25 和 Fabric Loader。先安装与游戏版本匹配的 Fabric API，退出游戏后，将下表中对应的一份 JAR 放进客户端实例的 `mods` 目录。升级时停用旧版。无需安装到服务端。
+需要 Java 25、Fabric Loader 0.19.5 或更高版本，以及对应游戏版本的 Fabric API。退出游戏，把下表中匹配的**一份 JAR** 放进客户端实例的 `mods` 目录，停用旧版 Hyperion。服务器无需安装。
 
-| Minecraft | 下载 | 已测试的 Fabric API |
+| Minecraft | 下载 | Fabric API 版本参考 |
 | --- | --- | --- |
-| 26.4.x | [Hyperion beta.4 · mc26.4](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.4/hyperion-0.2.0-beta.4%2Bmc26.4.jar) | 26.4 用 0.169.4，26.4.1 用 0.170.1 |
-| 26.3 | [Hyperion beta.4 · mc26.3](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.4/hyperion-0.2.0-beta.4%2Bmc26.3.jar) | 0.166.2 |
+| 26.4.x | [Hyperion beta.5 · mc26.4](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.5/hyperion-0.2.0-beta.5%2Bmc26.4.jar) | 26.4 用 0.169.4，26.4.1 用 0.170.1 |
+| 26.3 | [Hyperion beta.5 · mc26.3](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.5/hyperion-0.2.0-beta.5%2Bmc26.3.jar) | 0.166.2 |
+
+## beta.5 新功能
+
+| 功能 | 在哪里打开 | 可以做什么 |
+| --- | --- | --- |
+| [VoxLumen 侧栏](hyperion/README.md#voxlumen-侧栏) · 仅 26.4.x | 模组设置 → VoxLumen 光线追踪 | 在屏幕侧边管理运行库、导入或导出配置，用渐变滑块调色 |
+| [HUD 与 Jade 外观](hyperion/README.md#常驻信息框与-jade) | 屏幕信息 → 样式 | 调整底色、圆角、边框、透明度和阴影。Jade 可以独立设置或跟随 HUD |
+| [帧率拓展](hyperion/README.md#设置速查) | 屏幕信息 → 基础 | 在 FPS 下方查看最近 60 秒的平均帧率、1% Low 和 0.1% Low |
+| [标题屏幕背景音乐](hyperion/README.md#标题屏幕背景音乐) | 界面外观 → 布局 | 选择游戏曲目或拖入本地音乐，调整播放间隔 |
+| [截图隐私](hyperion/README.md#提醒与隐私) | 屏幕信息 → 基础 | 启用「隐私模式」和「仅在截图时隐藏」，平时仍能看到 HUD |
 
 ### 建议安装 FFmpeg
 
 > [!IMPORTANT]
-> **主菜单视频背景**，以及**标题屏幕播放 MP3、M4A、FLAC、WAV、MP4 等音乐**，都需要电脑上装有 [FFmpeg](https://ffmpeg.org/download.html)。它是独立的程序，不是模组，不要放进 `mods`，Hyperion 也不会自动下载。
+> **主菜单视频背景**和 MP3、M4A、FLAC、WAV、MP4 等格式的**标题屏幕音乐**需要单独安装 [FFmpeg](https://ffmpeg.org/download.html)。请把它安装在系统中。Hyperion 不会自动下载 FFmpeg。
 >
-> 不安装也能正常进入游戏，其他功能不受影响：图片背景和 OGG Vorbis 音乐照常可用，不支持的曲目会划线变灰并自动跳过。
+> 没有 FFmpeg 也能使用图片背景和 OGG Vorbis 音乐。无法播放的曲目会变灰并自动跳过。
 
-Windows 可以用 winget 安装，完成后**重新启动启动器**：
+Windows 可用以下命令安装，完成后请**重新启动启动器**。
 
 ```powershell
 winget install --id Gyan.FFmpeg.Essentials -e
 ```
 
 运行 `ffmpeg -version` 能看到版本号即表示安装成功。使用便携版或自定义位置时，请参阅[指定 FFmpeg 路径](hyperion/README.md#ffmpeg)。
+
+## 功能入口
 
 | 入口 | 功能 |
 | --- | --- |
@@ -42,7 +55,7 @@ winget install --id Gyan.FFmpeg.Essentials -e
 | 界面外观 | 字体、工具提示、液态玻璃、背景、主菜单、标题屏幕音乐和地图样式 |
 | 音乐岛 | 播放状态、封面、同步歌词、进度与偏移 |
 
-**VoxLumen 光追侧栏**适用于 26.4.x。安装 VoxLumen 后，在「模组设置」或原版「视频设置」中打开侧栏。点击模组卡片或侧栏标题旁的星标，即可从「我的收藏」和快捷轮盘直达。左侧分类栏可独立滚动，调色选项随已安装的版本更新。按住 P 对比画面，按 Esc 放弃预览，点击「应用」保存。
+**VoxLumen** 需要另行安装。侧栏默认靠左，点击标题栏的停靠按钮可换到右侧。按住 **P** 查看画面，按 **Esc** 取消预览。导入只更新草稿，选「应用」后才会保存。默认预设目录为 `config/voxlumen/presets/`。运行库与导入导出按钮需要 VoxLumen 提供对应接口。
 
 可选联动还包括 Xaero’s Minimap、Xaero’s World Map、JEI、Jade 和 Super Resolution。请按需另行安装。Hyperion 不捆绑其他模组，也不改动它们的 JAR。
 
@@ -64,7 +77,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-25'
 
 ## 隐私
 
-设置写入本机 `config/hyperion.properties`。在线歌词默认关闭。主动开启后，只有在播放器和本地均无匹配歌词时，才会使用曲名和歌手请求 LRCLIB。时长留在本机比对。隐私模式会停用该请求。
+Hyperion 偏好写入本机 `config/hyperion.properties`。在线歌词默认关闭。开启后，播放器和本地都没有匹配歌词时，Hyperion 会向 LRCLIB 发送曲名和歌手，时长仅用于本地比对。持续开启隐私模式会停用该请求。「仅在截图时隐藏」不会停用在线匹配，详见[网络与隐私](hyperion/README.md#网络与隐私)。
 
 ## 许可
 

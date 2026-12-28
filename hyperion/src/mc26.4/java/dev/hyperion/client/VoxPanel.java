@@ -629,7 +629,6 @@ final class VoxPanel extends ClientScreen {
             toolCheck=false;
             if(tools==null)connectTools();
         }
-        ModernText.beginFrame();
         long now=System.nanoTime();
         float dt=Math.clamp((now-last)*1e-9f,0f,.1f);
         last=now;

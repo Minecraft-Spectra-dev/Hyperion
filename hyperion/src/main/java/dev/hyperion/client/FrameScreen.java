@@ -107,7 +107,6 @@ final class FrameScreen extends ClientScreen {
     }
     private int accent(){return parent.style.light;}
     @Override void drawPage(GuiGraphicsExtractor g,int mx,int my){
-        ModernText.beginFrame();
         Canvas c=new Canvas(g,font);
         float x=(mx-ox)/k,y=(my-oy)/k;
         long now=System.nanoTime();

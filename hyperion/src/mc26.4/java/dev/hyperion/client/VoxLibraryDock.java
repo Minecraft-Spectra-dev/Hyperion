@@ -152,7 +152,6 @@ public final class VoxLibraryDock {
     }
     public void background(GuiGraphicsExtractor g){panel.extractBackground(g);}
     public void draw(GuiGraphicsExtractor g){
-        ModernText.beginFrame();
         var prefs=HyperionClient.preferences;
         int tint=prefs.hue().rgb,ink=blend(tint,WHITE,.55f),fill=prefs.hue().fill;
         long now=System.nanoTime();
