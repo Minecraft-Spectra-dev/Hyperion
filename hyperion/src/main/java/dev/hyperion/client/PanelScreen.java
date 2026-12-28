@@ -26,7 +26,7 @@ public final class PanelScreen extends PanelPage {
         Section(String label,String... ids){this(label,List.of(ids));}
     }
     private static final Map<Integer,List<Section>> sections=Map.of(
-        HUD,List.of(new Section("group.basic","fps","fps_extended","ping","speed","privacy"),
+        HUD,List.of(new Section("group.basic","fps","fps_extended","ping","speed","privacy","privacy_shot"),
             new Section("group.world","coordinates","facing","clock","sunset","biome"),
             new Section("group.style","hud_scale","hud_opacity","hud_right","jade_style")),
         SURVIVAL,List.of(new Section("group.gear","durability","vitals","gear_warn","gear_limit","slot_numbers","unbreaking_factor"),
@@ -569,7 +569,6 @@ public final class PanelScreen extends PanelPage {
                 (!query.isEmpty()&&over(SEARCH_X+201,SEARCH_Y,41,42)))
                 g.requestCursor(CursorTypes.POINTING_HAND);
         }
-        ModernText.beginFrame();
         var c=new Canvas(g,font);
         c.alpha=open*(1-smooth(gammaFocus));
         c.translate(originX,originY);
@@ -794,7 +793,7 @@ public final class PanelScreen extends PanelPage {
                 c.right(value(HudSettings.items.get(6),appearance.enabled("detailed")),332,88,15,false,style.light);
             }else if(item.key.equals("music")&&(boolean)v){
                 var music=HyperionClient.hud.music;
-                boolean hidden=appearance.enabled("privacy");
+                boolean hidden=HyperionClient.hiding();
                 c.icon("dot",27,88,9,hidden?WARM:music.playing()?MINT:SUB);
                 c.text(hidden?UiLang.tr("panel.hidden"):music.playing()?UiLang.tr("panel.playing"):UiLang.tr("panel.wait"),44,88,16,false,style.sub);
             }else if(item.key.equals("lyrics")&&(boolean)v&&HyperionClient.hud.music.playing()){
@@ -882,11 +881,11 @@ public final class PanelScreen extends PanelPage {
             }
         }
         Chords.assign(k,key,modifiers);
-        saveAppearance();
+        boolean saved=saveAppearance();
         HyperionClient.wheel.reconcile(minecraft.options);
         KeyMapping.resetMapping();
         minecraft.options.save();
-        feedback(UiLang.tr("bind.saved"),false);
+        if(saved)feedback(UiLang.tr("bind.saved"),false);
     }
     private void restore(Item t){
         var e=catalog.entries.get(t);

@@ -86,7 +86,6 @@ final class LayoutScreen extends ClientScreen {
         return null;
     }
     @Override void drawPage(GuiGraphicsExtractor g,int mx,int my){
-        ModernText.beginFrame();
         var c=new Canvas(g,font);
         float x=mx/k,y=my/k;
         var win=minecraft.getWindow();

@@ -55,7 +55,11 @@ try{foreach($e in $zip.Entries){
 }}finally{$zip.Dispose()}
 $target=if($game.Version -eq '26.3'){'26.3'}else{'26.4'}
 $src=(Get-ChildItem -LiteralPath "$PSScriptRoot/src/main/java","$PSScriptRoot/src/mc$target/java" -Recurse -Filter '*.java').FullName
-& "$Jdk\bin\javac.exe" '-J-Duser.language=en' -proc:none --release 25 -encoding UTF-8 -cp ($cp -join ';') -d $out @src
+# All paths on one command line would exceed the limit of Windows when the project is in a longer directory.
+$arguments="$out.args"
+@('-proc:none','--release','25','-encoding','UTF-8','-cp',($cp -join ';'),'-d',$out)+$src |
+    ForEach-Object {'"'+$_.Replace('\','/')+'"'} | Set-Content -Encoding utf8NoBOM -LiteralPath $arguments
+& "$Jdk\bin\javac.exe" '-J-Duser.language=en' "@$arguments"
 if($LASTEXITCODE){throw "Compile failed"}
 Copy-Item "$PSScriptRoot\src\main\resources\*" -Destination $out -Recurse -Force
 $mod=Get-Content -Raw -LiteralPath "$out/fabric.mod.json" | ConvertFrom-Json
@@ -70,4 +74,5 @@ $mod | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8NoBOM -LiteralPath "
 $jarPath="$PSScriptRoot\build\hyperion-$($mod.version)+mc$target.jar"
 & "$Jdk\bin\jar.exe" --create --file $jarPath -C $out .
 if($LASTEXITCODE){throw "Packaging failed"}
+Remove-Item -LiteralPath $out,$arguments -Recurse -Force
 Write-Output $jarPath

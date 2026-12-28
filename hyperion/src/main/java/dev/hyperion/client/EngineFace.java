@@ -39,7 +39,11 @@ final class EngineFace extends OutlineFont {
 
     private static FontFamily family(Font regular, String path, Font bold, String boldPath, boolean emoji, boolean script) {
         EngineFace normal=new EngineFace(regular,path,0,false,emoji,script);
-        if(emoji)return new FontFamily(normal,normal,normal,normal,true);
+        // The engine checks that a face has the requested style, although colour glyphs look the same in all of them.
+        if(emoji)return new FontFamily(normal,
+            new EngineFace(regular,path,Font.BOLD,true,true,script),
+            new EngineFace(regular,path,Font.ITALIC,false,true,script),
+            new EngineFace(regular,path,Font.BOLD|Font.ITALIC,true,true,script),true);
         Font weight=bold!=null?bold:regular.deriveFont(Font.BOLD);
         String strong=bold!=null?boldPath:path;
         return new FontFamily(normal,

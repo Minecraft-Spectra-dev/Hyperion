@@ -89,10 +89,11 @@ public final class TitleMusic {
                 var one=ConstantFloat.of(1);
                 var sound=new Sound(id,one,one,1,Sound.Type.FILE,true,false,16);
                 paths.put(sound.getPath(),file);
-                list.add(new Track(id,sound,weight,file,vorbis(file)));
+                list.add(new Track(id,sound,weight,file,inspected(file)));
             }
         }catch(IOException|RuntimeException e){HyperionClient.report(e);}
         files=Map.copyOf(paths);
+        inspected.keySet().retainAll(paths.values());
         return list;
     }
     static boolean enabled(Track track){return HyperionClient.preferences.extra(OFF+track.id,null)==null;}
@@ -159,7 +160,7 @@ public final class TitleMusic {
         if(file==null)return null;
         return CompletableFuture.supplyAsync(()->{
             try{
-                if(!vorbis(file))return new PipedAudio(file,loop);
+                if(!inspected(file))return new PipedAudio(file,loop);
                 var in=new BufferedInputStream(Files.newInputStream(file));
                 try{return loop?new LoopingAudioStream(JOrbisAudioStream::new,in):new JOrbisAudioStream(in);}
                 catch(IOException|RuntimeException e){in.close();throw e;}
@@ -176,6 +177,20 @@ public final class TitleMusic {
         @Override public java.nio.ByteBuffer read(int size){return null;}
         @Override public void close(){}
     }
+    private record Inspected(long size,java.nio.file.attribute.FileTime modified,boolean vorbis){}
+    private static final Map<Path,Inspected> inspected=new ConcurrentHashMap<>();
+    /** Opens a file in our folder only when it is new or has changed. */
+    private static boolean inspected(Path file){
+        try{
+            var now=Files.readAttributes(file,java.nio.file.attribute.BasicFileAttributes.class);
+            var known=inspected.get(file);
+            if(known==null||known.size!=now.size()||!known.modified.equals(now.lastModifiedTime())){
+                known=new Inspected(now.size(),now.lastModifiedTime(),vorbis(file));
+                inspected.put(file,known);
+            }
+            return known.vorbis;
+        }catch(IOException e){return false;}
+    }
     /** An .ogg file can also hold Opus or FLAC, so look inside. */
     private static boolean vorbis(Path file){
         String name=file.getFileName().toString().toLowerCase(Locale.ROOT);
@@ -185,7 +200,7 @@ public final class TitleMusic {
         }catch(IOException|RuntimeException e){return false;}
     }
     /** Look again for FFmpeg, and give files that failed another chance. */
-    static void retry(){broken.clear();PipedAudio.locate();}
+    static void retry(){broken.clear();inspected.clear();PipedAudio.locate();}
     /** Name of an added track for the "now playing" message, or null. */
     public static String title(String key){
         if(key==null||!key.startsWith("hyperion."))return null;

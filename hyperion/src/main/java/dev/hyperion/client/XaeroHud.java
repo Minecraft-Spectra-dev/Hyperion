@@ -21,7 +21,7 @@ public final class XaeroHud {
     public static boolean redundant(Object display){
         if(!mini()||lookupFailed||!HyperionClient.preferences.enabled("coordinates"))return false;
         var mc=Minecraft.getInstance();
-        if(mc.level==null||mc.player==null||mc.showOnlyReducedInfo()||mc.getDebugOverlay().showDebugScreen())return false;
+        if(mc.level==null||mc.player==null||mc.showOnlyReducedInfo()||mc.debugEntries.isOverlayVisible())return false;
         try{
             if(displayId==null)displayId=display.getClass().getMethod("getId");
             return "coords".equals(displayId.invoke(display));
@@ -36,12 +36,12 @@ public final class XaeroHud {
     }
     public static void labels(int count){lines+=count;}
     static void tick(Minecraft mc){
-        if(mc.level==null||HyperionClient.privateMode()){size=0;return;}
+        if(mc.level==null||HyperionClient.hiding()){size=0;return;}
         // Xaero can hide the map under screens. Retain its last footprint for the layout editor.
         if(size>0&&mc.gui.screen()==null&&++age>3)size=0;
     }
     static Box bounds(float w,float h){
-        if(size<=0||width<=0||height<=0||HyperionClient.privateMode())return null;
+        if(size<=0||width<=0||height<=0||HyperionClient.hiding())return null;
         float sx=w/width,sy=h/height;
         float extra=Math.min(height,lines*lineHeight);
         float top=y+size*.5f>=height*.5f?y-extra:y;

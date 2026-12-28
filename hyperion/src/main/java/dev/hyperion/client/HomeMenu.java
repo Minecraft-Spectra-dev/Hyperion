@@ -57,7 +57,7 @@ public final class HomeMenu {
         var mc=Minecraft.getInstance();
         float k=scale(mc);
         var c=new Canvas(g,mc.font);
-        ModernText.beginFrame();c.translate(0,0);
+        c.translate(0,0);
         try{
             g.pose().scale(k);
             paint(c,width/k,height/k,layout,this,mx/k,my/k);

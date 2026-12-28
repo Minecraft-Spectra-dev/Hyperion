@@ -1,5 +1,6 @@
 package dev.hyperion.client;
 
+import dev.hyperion.client.mixin.BossBarAccess;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -26,7 +27,13 @@ final class InfoHud {
     HudLayout layout;
     private final LinkedHashMap<String,List<Row>> groups=new LinkedHashMap<>();
     private final List<MobEffectInstance> effects=new ArrayList<>();
-    private record Row(String icon,Identifier sprite,String label,String tail,int color){}
+    private record Cell(String value,String label){}
+    /** Cells add a second line of figures to the same plate. */
+    private record Row(String icon,Identifier sprite,String label,String tail,int color,List<Cell> cells){
+        Row(String icon,Identifier sprite,String label,String tail,int color){this(icon,sprite,label,tail,color,List.of());}
+    }
+    /** A plate with cells is exactly as tall as two rows. */
+    private static final int ROW=35,PLATE=30,CELL_GAP=16,CELL_PAD=12;
     private long noticeEnd;
     private String notice="";
     private int freeSlots,heldCount;
@@ -40,13 +47,16 @@ final class InfoHud {
         });
         HudHooks.filter(VanillaHudElements.MOB_EFFECTS,()->{
             Minecraft mc=Minecraft.getInstance();
-            return settings.enabled("effects")&&!(mc.gui.screen() instanceof LayoutScreen)
-                &&(!settings.enabled("detailed")||debug(mc));
+            return vanillaEffects(mc)&&!(mc.gui.screen() instanceof LayoutScreen);
         });
         for(var id:List.of(VanillaHudElements.SCOREBOARD,VanillaHudElements.CHAT,VanillaHudElements.PLAYER_LIST,
                 VanillaHudElements.BOSS_BAR,VanillaHudElements.OVERLAY_MESSAGE,VanillaHudElements.TITLE_AND_SUBTITLE))
-            HudHooks.filter(id,()->!settings.enabled("privacy"));
-        HudHooks.attach(g->render(Minecraft.getInstance(),g));
+            HudHooks.filter(id,()->!HyperionClient.hiding());
+        HudHooks.attach(g->{ShotPrivacy.verify();render(Minecraft.getInstance(),g);});
+    }
+    /** Whether the game's own effect icons are in use, rather than the detailed list or nothing at all. */
+    boolean vanillaEffects(Minecraft mc){
+        return settings.enabled("effects")&&(!settings.enabled("detailed")||debug(mc)||HyperionClient.hiding());
     }
     void tick(Minecraft mc){
         GameText.tick(mc);XaeroHud.tick(mc);music.tick(mc);
@@ -63,7 +73,8 @@ final class InfoHud {
     }
     void notifyUser(String message){notice=message;noticeEnd=System.nanoTime()+1_450_000_000L;}
     void dismiss(String message){if(message.equals(notice))noticeEnd=0;}
-    private boolean debug(Minecraft mc){return mc.getDebugOverlay().showDebugScreen()&&!settings.enabled("privacy");}
+    /** The F3 screen itself. showDebugScreen() is also true while hitboxes or other entries are always on. */
+    private boolean debug(Minecraft mc){return mc.debugEntries.isOverlayVisible()&&!HyperionClient.hiding();}
     private void metric(String key,String icon,String label,String tail,int color){
         groups.computeIfAbsent(key,k->new ArrayList<>()).add(new Row(icon,null,label,tail,color));
     }
@@ -81,13 +92,18 @@ final class InfoHud {
         var p=mc.player;
         int light=blend(settings.hue().rgb,WHITE,.28f);
         boolean world=p!=null&&mc.level!=null;
-        boolean privacy=settings.enabled("privacy");
+        boolean privacy=HyperionClient.hiding();
         boolean reveal=!privacy&&!mc.showOnlyReducedInfo();
         float rate=world?mc.level.tickRateManager().tickrate():20;
         if(settings.enabled("fps")){
-            var stats=settings.enabled("fps_extended")?FrameStats.current():null;
-            metric("fps","gauge",Integer.toString(mc.getFps()),stats==null?"FPS":
-                UiLang.format("hud.fps_extended",stats.average(),stats.low(),stats.lowest()),light);
+            var cells=List.<Cell>of();
+            if(settings.enabled("fps_extended")){
+                var stats=FrameStats.current();
+                cells=List.of(new Cell(stats==null?"–":Integer.toString(stats.average()),UiLang.tr("hud.fps_average")),
+                    new Cell(stats==null?"–":Integer.toString(stats.low()),UiLang.tr("hud.fps_low")),
+                    new Cell(stats==null?"–":Integer.toString(stats.lowest()),UiLang.tr("hud.fps_lowest")));
+            }
+            groups.put("fps",new ArrayList<>(List.of(new Row("gauge",null,Integer.toString(mc.getFps()),"FPS",light,cells))));
         }
         if(world&&reveal){
             if(settings.enabled("portal_coords")){
@@ -209,7 +225,14 @@ final class InfoHud {
 
     static int portalCoord(double value,boolean toNether){return (int)Math.floor(toNether?value/8:value*8);}
     private float width(Canvas c,Row r){
-        return Math.max(92,(float)Math.ceil(46+c.width(r.label,16,true)+(r.tail.isEmpty()?0:c.width(r.tail,14,true)+10)));
+        float line=46+c.width(r.label,16,true)+(r.tail.isEmpty()?0:c.width(r.tail,14,true)+10);
+        float figures=r.cells.isEmpty()?0:2*CELL_PAD+CELL_GAP*(r.cells.size()-1);
+        for(var cell:r.cells)figures+=width(c,cell);
+        return Math.max(92,(float)Math.ceil(Math.max(line,figures)));
+    }
+    /** Room for three digits, so that the plate does not twitch as the figures change. */
+    private static float width(Canvas c,Cell cell){
+        return Math.max(c.width(cell.label,13,false),Math.max(c.width("000",16,true),c.width(cell.value,16,true)));
     }
     private record Block(Box box,List<Row> rows,boolean right){}
     private static void clearPinned(List<Block> blocks,HudLayout current,float width,float height){
@@ -266,7 +289,7 @@ final class InfoHud {
         boolean right=settings.enabled("hud_right");
         var blocks=new ArrayList<Block>();
         float global=settings.percent("hud_scale")*.01f;
-        float stack=EDGE,alerts=EDGE;
+        float stack=EDGE,alerts=Math.max(EDGE,bossBars(mc)/scale(mc));
         float reserve=0;
         if(settings.enabled("effects")&&!settings.enabled("detailed")&&!effects.isEmpty())
             reserve=(effects.stream().anyMatch(e->!e.getEffect().value().isBeneficial())?52:27)/scale(mc);
@@ -287,8 +310,9 @@ final class InfoHud {
             }
             float fullW=0;
             for(var row:rows)fullW=Math.max(fullW,width(c,row));
-            fullW=Math.min(key.equals("fps")?520:355,fullW);
-            float fullH=35*rows.size()-5;
+            fullW=Math.min(355,fullW);
+            float fullH=ROW*rows.size()-5;
+            if(!rows.isEmpty()&&!rows.getFirst().cells.isEmpty())fullH+=ROW; // the music island has no rows
             if(island){fullW=music.width();fullH=68;}
             boolean align=right;
             float x=warning?(w-fullW*zoom)/2:align?w-EDGE-fullW*zoom:EDGE;
@@ -319,6 +343,16 @@ final class InfoHud {
         }
         return boxes;
     }
+    /** Bottom of the game's boss bars, which share the top centre with the music island and the warnings. */
+    private static float bossBars(Minecraft mc){
+        if(mc.level==null)return 0;
+        int count=((BossBarAccess)mc.gui.hud.getBossOverlay()).hyperion$events().size();
+        if(count==0)return 0;
+        // As in the game: the first bar is at 12, each one takes 19, and no more are added below a third of the screen.
+        int last=12,limit=mc.getWindow().getGuiScaledHeight()/3;
+        while(--count>0&&last+19<limit)last+=19;
+        return last+5+4;
+    }
     private void drawRow(Canvas c,Row row,float x,float y,float width,boolean warning,boolean editing){
         float tail=row.tail.isEmpty()?0:c.width(row.tail,14,true)+10;
         String name=c.fit(row.label,16,true,Math.max(14,width-tail-45));
@@ -328,7 +362,7 @@ final class InfoHud {
         if(warning){
             c.sliced("hudBg",x,y,width,30,9,0x38231e,opacity);
             c.sliced("hudRim",x,y,width,30,9,row.color,.58f*opacity);
-        }else HudPlate.draw(c,x,y,width,30,opacity);
+        }else HudPlate.draw(c,x,y,width,row.cells.isEmpty()?PLATE:PLATE+ROW,opacity);
         if(row.sprite!=null){
             c.translate(x+7,y+5);
             c.g.blitSprite(GuiDraw.TEXTURED,row.sprite,0,0,20,20);
@@ -339,22 +373,38 @@ final class InfoHud {
         }
         if(opacity<.5f){
             c.text(name,x+34,y+16.5f,16,true,0x090909,.94f);
-            if(tail>0)c.right(row.tail,x+width-11,y+16.5f,14,true,0x090909);
+            if(tail>0&&row.cells.isEmpty())c.right(row.tail,x+width-11,y+16.5f,14,true,0x090909);
+            else if(tail>0)c.text(row.tail,x+44+c.width(name,16,true),y+16.5f,14,true,0x090909);
         }
         c.text(name,x+34,y+15,16,true,BODY);
-        if(tail>0)c.right(row.tail,x+width-11,y+15,14,true,blend(row.color,WHITE,.18f));
+        if(tail>0){
+            // Beside wider figures, the unit stays next to its number.
+            if(row.cells.isEmpty())c.right(row.tail,x+width-11,y+15,14,true,blend(row.color,WHITE,.18f));
+            else c.text(row.tail,x+44+c.width(name,16,true),y+15,14,true,blend(row.color,WHITE,.18f));
+        }
+        float left=x+CELL_PAD;
+        for(var cell:row.cells){
+            if(opacity<.5f){
+                c.text(cell.value,left,y+39.5f,16,true,0x090909,.94f);
+                c.text(cell.label,left,y+56.5f,13,false,0x090909,.94f);
+            }
+            c.text(cell.value,left,y+38,16,true,BODY);
+            c.text(cell.label,left,y+55,13,false,SUB);
+            left+=width(c,cell)+CELL_GAP;
+        }
     }
     private void render(Minecraft mc,GuiGraphicsExtractor g){
-        if(mc.player==null||mc.level==null||mc.gui.hud.isHidden()||debug(mc)
+        // Privacy mode leaves only short messages, such as the one that confirms the switch.
+        boolean quiet=ShotPrivacy.masking();
+        if(mc.player==null||mc.level==null||!quiet&&mc.gui.hud.isHidden()||debug(mc)
                 ||mc.gui.screen() instanceof LayoutScreen||mc.gui.screen() instanceof ClientScreen page&&page.hidesInfoHud()
                 ||XaeroHud.coversHud(mc.gui.screen()))return;
         float k=scale(mc),w=g.guiWidth()/k,h=g.guiHeight()/k;
         var c=new Canvas(g,mc.font);
-        ModernText.beginFrame();
         g.pose().pushMatrix();
         try{
             g.pose().scale(k);
-            HudPlate.remember(paint(mc,c,w,h,layout,false,null));
+            if(!quiet)HudPlate.remember(paint(mc,c,w,h,layout,false,null));
             if(noticeEnd>System.nanoTime()&&mc.gui.screen()==null){
                 float ww=c.width(notice,16,true)+50;
                 c.draw("hudBg",(w-ww)/2,h*.68f,ww,36,0x181818,.9f);
