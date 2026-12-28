@@ -87,23 +87,30 @@ final class Lyrics {
             ArrayList<Long> starts=new ArrayList<>();
             int end=0;
             while(tag.find()){
+                // Repeated timestamps lead the line. A tag after some text only times a word.
+                if(end>0&&!line.substring(end,tag.start()).isBlank())break;
+                end=tag.end();
                 int sec=Integer.parseInt(tag.group(2));
                 if(sec>=60)continue;
                 String fraction=tag.group(3);
                 int millis=fraction==null?0:Integer.parseInt((fraction+"000").substring(0,3));
                 starts.add((60L*Integer.parseInt(tag.group(1))+sec)*1000+millis);
-                end=tag.end();
             }
             if(starts.isEmpty())continue;
-            String content=WORD.matcher(line.substring(end)).replaceAll("").strip();
+            String content=WORD.matcher(TAG.matcher(line.substring(end)).replaceAll("")).replaceAll("").strip();
             if(content.length()>512)content=content.substring(0,content.offsetByCodePoints(0,240));
             for(long t:starts)map.putIfAbsent(t,content);
         }
         if(map.values().stream().allMatch(String::isBlank))return EMPTY;
         return new Lyrics(map,offset);
     }
+    /** A drive root has no file name. */
+    static boolean named(Path file){
+        var name=file.getFileName();
+        return name!=null&&name.toString().toLowerCase(Locale.ROOT).endsWith(".lrc");
+    }
     static boolean importFile(Path source)throws IOException{
-        if(!source.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".lrc")||read(source).empty())return false;
+        if(!named(source)||read(source).empty())return false;
         Path root=Files.createDirectories(root());
         Path destination=root.resolve(source.getFileName());
         if(Files.exists(destination,LinkOption.NOFOLLOW_LINKS))return Files.isSameFile(source,destination);

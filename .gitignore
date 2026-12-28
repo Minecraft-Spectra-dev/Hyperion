@@ -15,6 +15,7 @@ Thumbs.db
 __pycache__/
 node_modules/
 .gradle/
+temp/
 
 # Build outputs, test launchers and third-party mods
 build/

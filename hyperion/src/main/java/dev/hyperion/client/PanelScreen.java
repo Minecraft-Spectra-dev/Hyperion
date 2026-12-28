@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.input.*;
 import net.minecraft.network.chat.Component;
 import java.io.IOException;
@@ -14,7 +15,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import static com.mojang.blaze3d.platform.InputConstants.*;
 import static dev.hyperion.client.Canvas.*;
 
-public final class PanelScreen extends ClientScreen {
+public final class PanelScreen extends PanelPage {
     static final int HOME=0, APPEARANCE=Appearance.TAB, MODS=7, HUD=HudSettings.TAB, KEYS=9, GAME=11;
     static final int SAVED=12, SURVIVAL=Tools.SURVIVAL, MUSIC=Tools.MUSIC, ASSIST=Tools.ASSIST;
     static final String[] tabs={"nav.back",null,null,null,null,null,"nav.look","nav.mods","nav.hud","nav.keys",null,"nav.game","nav.saved","nav.survival","nav.music","nav.assist"};
@@ -25,7 +26,7 @@ public final class PanelScreen extends ClientScreen {
         Section(String label,String... ids){this(label,List.of(ids));}
     }
     private static final Map<Integer,List<Section>> sections=Map.of(
-        HUD,List.of(new Section("group.basic","fps","ping","speed","privacy"),
+        HUD,List.of(new Section("group.basic","fps","fps_extended","ping","speed","privacy","privacy_shot"),
             new Section("group.world","coordinates","facing","clock","sunset","biome"),
             new Section("group.style","hud_scale","hud_opacity","hud_right","jade_style","frame_edit","jade_edit")),
         SURVIVAL,List.of(new Section("group.gear","durability","vitals","gear_warn","gear_limit","slot_numbers","unbreaking_factor"),
@@ -35,7 +36,7 @@ public final class PanelScreen extends ClientScreen {
             new Section("group.items","mining_guard","mining_limit","drop_confirm","single_place","held_count","free_slots")),
         APPEARANCE,List.of(new Section("group.panel","glass","accent","transparency","dimming","blur","motion"),
             new Section("group.text","modern_text","game_text","font_shadow","font_edit","tip_edit"),new Section("group.map","mini_style","atlas_style"),
-            new Section("group.layout","custom_home","home_edit","bedrock","smooth_scroll")),
+            new Section("group.layout","custom_home","home_edit","bedrock","smooth_scroll","title_music")),
         KEYS,List.of(new Section("group.all"),new Section("group.conflict"),new Section("group.unbound")));
     private final int[] activeSection=new int[tabs.length];
     private List<Section> sections(){return sections.getOrDefault(tab,List.of());}
@@ -252,6 +253,35 @@ public final class PanelScreen extends ClientScreen {
     static boolean segmented(Item item){
         return item.key.equals("glass")||item.key.equals("detailed")||item.key.equals("hud_right");
     }
+    /** Show the Minecraft page of this panel in place of the vanilla options screen. */
+    public static Screen redirect(Screen requested){
+        if(requested instanceof NativeOptions original)return original.target();
+        if(requested==null||requested.getClass()!=OptionsScreen.class)return requested;
+        try{
+            var panel=new PanelScreen(((OptionsScreen)requested).getLastScreen(),Minecraft.getInstance());
+            panel.tab=GAME;
+            return panel;
+        }catch(RuntimeException|LinkageError e){HyperionClient.report(e);return requested;}
+    }
+    /** Label of the extra footer button on this page, or null. */
+    private String footerLabel(){
+        if(!query.isBlank())return null;
+        return tab==GAME?"bind.vanilla":tab==MODS&&catalog.modList!=null?"panel.mod_list":null;
+    }
+    private void footerAction(){
+        try{
+            if(tab==MODS)catalog.modList.open(this);
+            else NativeOptions.open(this);
+        }catch(ReflectiveOperationException|LinkageError|RuntimeException e){
+            feedback(UiLang.tr("panel.failed"),true);
+            HyperionClient.report(e);
+        }
+    }
+    void footerButton(Canvas c,String icon,String label){
+        c.sliced("dockButton",654,544,137,40,11,WHITE,over(654,544,137,40)?.115f:.055f);
+        c.icon(icon,679,564,18,style.light);
+        c.bounded(UiLang.tr(label),698,564,15,true,BODY,86);
+    }
     @Override protected void init(){
         syncFavorites();
         // Search uses vanilla keyboard, IME, clipboard and selection handling.
@@ -352,11 +382,11 @@ public final class PanelScreen extends ClientScreen {
             if(t.group==MODS&&t.key.equals("bind."+MODS+".key.wi_zoom.zoom"))return false;
             String keywords=switch(t.group){
                 case HUD,SURVIVAL->"hud 信息显示 "+Tools.keywords(t.key)+" "+switch(t.key){
-                    case "fps"->"帧数 帧速";
+                    case "fps","fps_extended"->"帧数 帧速 平均 最低 average low 1% 0.1%";
                     case "effects"->"药水 药效 buff debuff potion 状态效果";
-                    case "detailed"->"效果样式 药水样式 倒计时 duration";
+                    case "detailed"->"效果样式 药水样式 药效样式 倒计时 duration";
                     case "durability"->"物品耐久 工具耐久";
-                    case "effect_limit"->"剩余时间 药水 药效到期";
+                    case "effect_limit"->"剩余时间 药水 药效到期 状态效果到期";
                     case "gear_limit"->"剩余耐久 装备";
                     case "coordinates"->"位置 坐标 xyz";
                     case "jade_style"->"玉 Jade 方块信息框 框体 HUD 边框 overlay";
@@ -438,17 +468,19 @@ public final class PanelScreen extends ClientScreen {
         return bezier((ms(now,switchedAt)-56-Math.min(i/2,2)*15)/188);
     }
     @Override void drawBackground(GuiGraphicsExtractor g,int mx,int my,float delta){
-        if(minecraft.level==null)panorama(g,delta);
         long now=System.nanoTime();
         float elapsed=Math.clamp((now-lastFrame)*1e-9f,0f,.1f);
         peekT=animations()?clamp(peekT+(peeking()?9:-6)*elapsed):(peeking()?1:0);
         boolean previewGamma=adjustingGamma()&&minecraft.level!=null;
         gammaFocus=animations()?clamp(gammaFocus+(previewGamma?8:-7)*elapsed):(previewGamma?1:0);
-        if(appearance.enabled("blur")&&peekT<.45f&&gammaFocus<.45f)extractBlurredBackground(g);
+        super.drawBackground(g,mx,my,delta);
+    }
+    @Override boolean blurred(){return super.blurred()&&peekT<.45f&&gammaFocus<.45f;}
+    @Override int dimming(){return preview("dimming");}
+    @Override float backdrop(){
+        long now=System.nanoTime();
         float a=animations()?(closing?1-smooth(ms(now,closingAt)/155):out(ms(now,opened)/240)):1;
-        a*=(1-smooth(peekT))*(1-smooth(gammaFocus));
-        int dim=preview("dimming");
-        if(dim>0)g.fill(0,0,width,height,(Math.round(255*a*dim/100f)<<24)|0x060606);
+        return a*(1-smooth(peekT))*(1-smooth(gammaFocus));
     }
     @Override void drawPage(GuiGraphicsExtractor g,int mx,int my){
         long now=System.nanoTime();
@@ -482,6 +514,7 @@ public final class PanelScreen extends ClientScreen {
         if(!outgoing.isEmpty()&&ms(now,switchedAt)>136)outgoing.clear();
         boolean hand=tab==KEYS&&bindings.hover()||subAt(mouseX,mouseY)>=0||layoutAction()&&over(653,544,139,40)
             ||lyricsAction()&&over(500,26,157,40)
+            ||footerLabel()!=null&&over(654,544,137,40)
             ||emptyFavorites()&&over(539,349,136,40);
         if(scope()>=0&&over(245,544,112,40)||over(858,544,112,40)||over(930,25,40,42)||over(804,544,42,40))hand=true;
         for(int i=0;i<rootNav.length;i++){
@@ -537,7 +570,6 @@ public final class PanelScreen extends ClientScreen {
                 (!query.isEmpty()&&over(SEARCH_X+201,SEARCH_Y,41,42)))
                 g.requestCursor(CursorTypes.POINTING_HAND);
         }
-        ModernText.beginFrame();
         var c=new Canvas(g,font);
         c.alpha=open*(1-smooth(gammaFocus));
         c.translate(originX,originY);
@@ -582,7 +614,7 @@ public final class PanelScreen extends ClientScreen {
         c.line(24,532,167,1,WHITE,.09f);
         c.icon("dot",34,553,8,MINT);
         c.text("Fabric "+HyperionClient.GAME_VERSION,49,553,15,true,0xdedede);
-        c.bounded("v"+HyperionClient.MOD_VERSION,49,575,14,false,style.sub,145);
+        c.bounded(HyperionClient.VERSION_LABEL,49,575,14,false,style.sub,145);
     }
     private void header(Canvas c,long now){
         String title=tab==KEYS?UiLang.tr("option.keybinds"):query.isBlank()?tabTitle(tab):UiLang.tr("panel.results");
@@ -762,7 +794,7 @@ public final class PanelScreen extends ClientScreen {
                 c.right(value(HudSettings.items.get(6),appearance.enabled("detailed")),332,88,15,false,style.light);
             }else if(item.key.equals("music")&&(boolean)v){
                 var music=HyperionClient.hud.music;
-                boolean hidden=appearance.enabled("privacy");
+                boolean hidden=HyperionClient.hiding();
                 c.icon("dot",27,88,9,hidden?WARM:music.playing()?MINT:SUB);
                 c.text(hidden?UiLang.tr("panel.hidden"):music.playing()?UiLang.tr("panel.playing"):UiLang.tr("panel.wait"),44,88,16,false,style.sub);
             }else if(item.key.equals("lyrics")&&(boolean)v&&HyperionClient.hud.music.playing()){
@@ -850,11 +882,11 @@ public final class PanelScreen extends ClientScreen {
             }
         }
         Chords.assign(k,key,modifiers);
-        saveAppearance();
+        boolean saved=saveAppearance();
         HyperionClient.wheel.reconcile(minecraft.options);
         KeyMapping.resetMapping();
         minecraft.options.save();
-        feedback(UiLang.tr("bind.saved"),false);
+        if(saved)feedback(UiLang.tr("bind.saved"),false);
     }
     private void restore(Item t){
         var e=catalog.entries.get(t);
@@ -872,7 +904,7 @@ public final class PanelScreen extends ClientScreen {
         }catch(IOException|RuntimeException ex){feedback(UiLang.tr("panel.folder_error"),true);}
     }
     @Override public void onFilesDrop(List<java.nio.file.Path> files){
-        if(files.stream().noneMatch(p->p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".lrc")))return;
+        if(files.stream().noneMatch(Lyrics::named))return;
         int count=0;
         for(var file:files)try{if(Lyrics.importFile(file))count++;}
         catch(IOException|RuntimeException ex){feedback(UiLang.tr("panel.import_error"),true);return;}
@@ -913,7 +945,7 @@ public final class PanelScreen extends ClientScreen {
         if(appear>0){
             int ink=error?WARM:MINT;
             c.icon(error?"info":"checked",396,564-(1-appear)*5,19,ink,appear);
-            c.text(c.fit(notice,15,false,layoutAction()||tab==KEYS?228:372),412,564-(1-appear)*5,15,false,ink,appear);
+            c.text(c.fit(notice,15,false,layoutAction()||tab==KEYS||footerLabel()!=null?228:372),412,564-(1-appear)*5,15,false,ink,appear);
         }
         if(layoutAction()){
             boolean hot=over(653,544,139,40);
@@ -922,6 +954,8 @@ public final class PanelScreen extends ClientScreen {
             c.icon("layout",678,564,19,style.bedrock?0x121212:style.light);
             c.bounded(UiLang.tr("layout.edit"),697,564,16,true,style.bedrock?0x121212:style.light,84);
         }
+        String extra=footerLabel();
+        if(extra!=null)footerButton(c,tab==MODS?"puzzle":"gamepad",extra);
         float dy=animations()?doneT*1.5f:0;
         c.draw("close",804,544,42,40,WHITE,.055f+eyeT*.10f);
         c.icon("preview",825,564,21,blend(style.sub,WHITE,eyeT));
@@ -1106,6 +1140,7 @@ public final class PanelScreen extends ClientScreen {
             if(layoutAction()&&inside(mx,my,653,544,139,40)){
                 minecraft.gui.setScreen(new LayoutScreen(this,HyperionClient.hud));return true;
             }
+            if(footerLabel()!=null&&inside(mx,my,654,544,137,40)){footerAction();return true;}
             if(scope()>=0&&inside(mx,my,245,544,112,40)){confirm=true;resetSelected=false;return true;}
             for(int i=0;i<rootNav.length;i++)if(inside(mx,my,18,NAV_Y+i*NAV_STEP,179,NAV_HEIGHT)){select(rootNav[i]);return true;}
             if(limit>0&&inside(mx,my,974,CLIP_TOP,22,437)){
@@ -1205,9 +1240,8 @@ public final class PanelScreen extends ClientScreen {
         int k=e.key();
         if(tab==KEYS&&bindings.capturing())return bindings.press(e);
         if(recording!=null){
-            if(k==KEY_ESCAPE)recording=null;
-            else if(Chords.modifier(k))pendingModifier=k;
-            else bind(recording,k==KEY_DELETE?UNKNOWN:InputConstants.getKey(e),e.modifiers());
+            if(Chords.modifier(k))pendingModifier=k;
+            else bind(recording,k==KEY_ESCAPE||k==KEY_DELETE?UNKNOWN:InputConstants.getKey(e),e.modifiers());
             return true;
         }
         if(peeking()){

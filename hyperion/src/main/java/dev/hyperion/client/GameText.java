@@ -72,6 +72,10 @@ public final class GameText implements GlyphSource {
             refresh=false;
             close();ModernText.reset();NativeType.releasePreviousFont();
             if(mc.level!=null)mc.gui.hud.getChat().rescaleChat();
+        }else if(TypeAtlas.refusals()>0&&System.nanoTime()-recycled>RECYCLE_INTERVAL){
+            // Start over with the glyphs in use now. Between ticks no frame refers to the old pages.
+            recycled=System.nanoTime();
+            close();ModernText.reset();
         }
         boolean active=handles(FontDescription.DEFAULT);
         if(active!=lastActive){
@@ -80,7 +84,12 @@ public final class GameText implements GlyphSource {
         }
     }
     private static boolean refresh;
+    // If one view alone overflows the atlas, keep the fallback instead of rebuilding every tick.
+    private static final long RECYCLE_INTERVAL=30_000_000_000L;
+    private static long recycled=System.nanoTime()-RECYCLE_INTERVAL;
     static void invalidate(){refresh=true;}
+    /** The game has drawn everything that was collected for this frame. */
+    public static void rendered(){ModernText.rendered();}
     public static void close(){
         for(var page:pages)page.release();
         pages.clear();views.clear();TypeAtlas.clear();

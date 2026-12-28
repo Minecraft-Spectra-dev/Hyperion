@@ -16,6 +16,8 @@ final class Catalog {
     @FunctionalInterface interface Action { void open(PanelScreen parent) throws ReflectiveOperationException; }
     @FunctionalInterface private interface Resolver { Action get() throws ReflectiveOperationException; }
     final Map<Item,Entry> entries=new LinkedHashMap<>();
+    /** Opens Mod Menu, or null without it. */
+    final Action modList;
     private static final int MINI=0x78debb,WORLD=0x8cbcff,JEI=0xffc17d;
     private boolean optional(String id,String name,String hint,String icon,int color,Resolver resolver){
         if(!FabricLoader.getInstance().isModLoaded(id))return false;
@@ -31,6 +33,7 @@ final class Catalog {
             case "xaeroworldmap"->"xaero's world map xaero worldmap 世界地图 大地图 全屏地图";
             case "jei"->"just enough items jei 物品 合成表 合成配方 书签 物品栏";
             case VOX->"Vox Lumen 光追 光线追踪 路径追踪 降噪 采样 重建 调试 调色 曝光 色调映射 饱和度 DLSS DLAA ray tracing denoise samples color grading exposure tone mapping";
+            case "super_resolution"->"超分辨率 超分 缩放 放大 帧率 画质 Super Resolution upscaling FSR DLSS SGSR NIS";
             case "jade"->"Jade 玉 方块 实体 目标信息";
             default->"";
         };
@@ -47,9 +50,14 @@ final class Catalog {
     Catalog(Minecraft mc){
         var loader=FabricLoader.getInstance();
         var opts=mc.options;
+        Action list=null;
+        if(loader.isModLoaded("modmenu"))try{list=ModScreens.modList();}
+        catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
+        modList=list;
         link(APPEARANCE,"font_edit","@option.font_edit","@option.font_edit.hint","font",0x89dbbf,s->mc.gui.setScreen(new DetailScreen(s,false)));
         link(APPEARANCE,"tip_edit","@option.tip_edit","@option.tip_edit.hint","layers",0xffbb7c,s->mc.gui.setScreen(new DetailScreen(s,true)));
         link(APPEARANCE,"home_edit","@option.home_edit","@option.home_edit.hint","home",0x6fe0ba,s->mc.gui.setScreen(new LayoutScreen(s,HyperionClient.hud,true)));
+        link(APPEARANCE,"title_music","@option.title_music","@option.title_music.hint","music",0xffb38a,s->mc.gui.setScreen(new TitleMusicScreen(s)));
         link(HOME,"edit_layout","@option.edit_layout","@option.edit_layout.hint","layout",0x57d7be,s->mc.gui.setScreen(new LayoutScreen(s,HyperionClient.hud)));
         link(HUD,"frame_edit","@option.frame_edit","@option.frame_edit.hint","palette",0xf6b67b,s->mc.gui.setScreen(new FrameScreen(s,false)));
         link(HUD,"jade_edit","@option.jade_edit","@option.jade_edit.hint","cube",0x6ce1b4,s->mc.gui.setScreen(new FrameScreen(s,true)));
@@ -68,14 +76,12 @@ final class Catalog {
                 link(MODS,"mousetweaks","@option.mousetweaks","@option.mousetweaks.hint","pointer",0x97c5ff,s->mc.gui.setScreen(ctor.newInstance(s)));
             }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
         }
+        optional("super_resolution","@option.super_resolution","@option.super_resolution.hint","gauge",0xb9a6ff,ModScreens::superResolution);
         KeyMapping zoom=HyperionClient.zoom;
         for(var k:opts.keyMappings){
             if("key.wi_zoom.zoom".equals(k.getName())){
                 zoom=k;
                 binding(MODS,k,"@option.zoom","@option.zoom.hint","binoculars",0x6be6c0);
-            }
-            if("key.unlockIME".equals(k.getName())){
-                binding(MODS,k,"@option.ime","@option.ime.hint","languages",0xb9a6ff);
             }
         }
         if(zoom!=null){
@@ -91,7 +97,9 @@ final class Catalog {
                     "puzzle",0x80dacc,s->mc.gui.setScreen(Objects.requireNonNull(page.create(s))));
             }catch(LinkageError|RuntimeException e){HyperionClient.report(e);}
         }
-        link(GAME,"video","@option.video","@option.video.hint","view",0x8caaff,s->mc.gui.setScreen(new VideoSettingsScreen(s,mc,opts)));
+        link(GAME,"video","@option.video","@option.video.hint","view",0x8caaff,s->{
+            if(!NativeOptions.press(s,"options.video"))mc.gui.setScreen(new VideoSettingsScreen(s,mc,opts));
+        });
         link(GAME,"sound","@option.sound","@option.sound.hint","volume",0xffc38b,s->mc.gui.setScreen(new SoundOptionsScreen(s,opts)));
         link(GAME,"controls","@option.controls","@option.controls.hint","gamepad",0x91e8ca,s->mc.gui.setScreen(new ControlsScreen(s,opts)));
         link(GAME,"chat","@option.chat","@option.chat.hint","chat",0xbda1ff,s->mc.gui.setScreen(new ChatOptionsScreen(s,opts)));

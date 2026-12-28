@@ -1,6 +1,8 @@
 package dev.hyperion.client;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -58,6 +60,7 @@ final class Appearance {
             case "mini_style" -> "xaero minimap 小地图 边框 样式";
             case "atlas_style" -> "xaero world map 世界地图 大地图 样式";
             case "custom_home","home_edit" -> "首页 主界面 主页面 主菜单 拖动 壁纸 背景图片 视频背景 动态壁纸 home title wallpaper video mp4 webm";
+            case "title_music" -> "主菜单 主页 音乐 背景音乐 歌曲 添加 ogg mp3 m4a mp4 flac wav bgm menu music soundtrack";
             case "bedrock" -> "基岩版 预设 bedrock preset";
             default -> "";
         };
@@ -71,7 +74,9 @@ final class Appearance {
     private final Path file;
     private final Map<String,Object> current=new LinkedHashMap<>(defaults);
     private final Properties properties=new Properties();
-    private boolean dirty;
+    /** Switches backed by options.txt. The game owns the value, so nothing is kept in hyperion.properties. */
+    private static final Set<String> vanilla=Set.of("no_view_bob","no_damage_tilt");
+    private boolean dirty,optionsDirty;
     private boolean unreadable;
 
     Appearance(){
@@ -104,7 +109,14 @@ final class Appearance {
         for(var t:Tools.items)if(t.key().equals(key)&&t.slider())return Math.clamp(n,t.lo(),t.hi());
         return key.equals("hud_scale")?Math.clamp(n,65,150):Math.clamp(n,0,FrameStyle.limit(key));
     }
-    Object get(String key){return current.get(key);}
+    private static Options options(){return Minecraft.getInstance().options;}
+    Object get(String key){
+        return switch(key){
+            case "no_view_bob"->!options().bobView().get();
+            case "no_damage_tilt"->options().damageTiltStrength().get()==0;
+            default->current.get(key);
+        };
+    }
     boolean enabled(String key){return Boolean.TRUE.equals(get(key));}
     int percent(String key){return (Integer)get(key);}
     Hue hue(){return (Hue)get("accent");}
@@ -113,6 +125,15 @@ final class Appearance {
     void set(String key,Object value){
         Object base=defaults.get(key);
         if(base==null||!base.getClass().isInstance(value))throw new IllegalArgumentException(key);
+        if(vanilla.contains(key)){
+            // An unchanged switch must not flatten a partial strength chosen in the vanilla screen.
+            if(get(key).equals(value))return;
+            boolean off=(Boolean)value;
+            if(key.equals("no_view_bob"))options().bobView().set(!off);
+            else options().damageTiltStrength().set(off?0d:1d);
+            optionsDirty=true;
+            return;
+        }
         if(value instanceof Integer i)value=bounded(key,i);
         if(!Objects.equals(current.put(key,value),value)){
             dirty=true;
@@ -142,6 +163,15 @@ final class Appearance {
             dirty=pending;
             throw ex;
         }
+    }
+    /** Hand switches stored by 0.2.0-beta.4 and earlier over to options.txt, once the game has loaded it. */
+    void migrateOptions()throws IOException{
+        if(unreadable)return;
+        for(String key:vanilla){
+            if(extra(key,"").strip().equalsIgnoreCase("true"))set(key,true);
+            extraValue(key,null);
+        }
+        save();
     }
     private static final Set<String> removed=Set.of("gui_scale","minimap","map_rotate","map_radius","map_size",
         "map_cardinals","map_shade","crosshair","aim_color","aim_size","aim_gap","aim_width",
@@ -182,12 +212,13 @@ final class Appearance {
         }
     }
     void save()throws IOException{
+        if(optionsDirty){options().save();optionsDirty=false;}
         if(!dirty)return;
         if(unreadable)throw new IOException("Could not read "+file+" so it was left unchanged");
         Files.createDirectories(file.getParent());
         removed.forEach(properties::remove);
         if(properties.containsKey("favorites"))properties.setProperty("favorites",String.join(",",favorites()));
-        current.forEach((key,v)->properties.setProperty(key,v.toString().toLowerCase(Locale.ROOT)));
+        current.forEach((key,v)->{if(!vanilla.contains(key))properties.setProperty(key,v.toString().toLowerCase(Locale.ROOT));});
         Path tmp=Files.createTempFile(file.getParent(),"hyperion-", ".tmp");
         try{
             try(var writer=Files.newBufferedWriter(tmp,StandardCharsets.UTF_8)){

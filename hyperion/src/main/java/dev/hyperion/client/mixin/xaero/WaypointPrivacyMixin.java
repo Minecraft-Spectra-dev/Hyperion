@@ -10,6 +10,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class WaypointPrivacyMixin {
     @Inject(method="render",at=@At("HEAD"),cancellable=true)
     private void hyperion$privacy(CallbackInfo callback){
-        if(HyperionClient.privateMode())callback.cancel();
+        if(HyperionClient.hiding())callback.cancel();
     }
 }

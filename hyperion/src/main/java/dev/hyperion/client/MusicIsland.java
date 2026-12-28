@@ -25,7 +25,7 @@ final class MusicIsland {
     private boolean preview,art;
     MusicIsland(Appearance settings){this.a=settings;}
     void tick(Minecraft mc){
-        boolean active=mc.level!=null&&mc.player!=null&&a.enabled("music")&&!a.enabled("privacy");
+        boolean active=mc.level!=null&&mc.player!=null&&a.enabled("music")&&!HyperionClient.hiding();
         source.configure(active,a.enabled("album"),a.enabled("lyrics"),a.enabled("online_lyrics"));
         if(!active||!a.enabled("album"))releaseArt(mc);
         if(!active){current=null;open=0;clear();}
@@ -48,14 +48,14 @@ final class MusicIsland {
     boolean playing(){return source.current()!=null;}
     boolean hasLyrics(){var song=source.current();return song!=null&&!song.lyrics().empty();}
     String lyricStatus(){
-        if(a.enabled("privacy"))return UiLang.tr("panel.hidden");
+        if(HyperionClient.hiding())return UiLang.tr("panel.hidden");
         var song=source.current();
         return song==null?UiLang.tr("panel.wait"):song.status().label();
     }
     float height(){return 68*open;}
     float width(){return width;}
     boolean prepare(Canvas c,boolean editing){
-        if(!a.enabled("music")||a.enabled("privacy"))return false;
+        if(!a.enabled("music")||HyperionClient.hiding())return false;
         now=System.nanoTime();
         float dt=Math.clamp((now-lastFrame)*1e-9f,0,.12f);
         lastFrame=now;

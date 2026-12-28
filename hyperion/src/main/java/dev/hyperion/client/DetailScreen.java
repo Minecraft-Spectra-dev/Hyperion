@@ -13,7 +13,7 @@ import static dev.hyperion.client.Canvas.*;
 import static dev.hyperion.client.Detail.*;
 
 /** Live preview with explicit commit and rollback, shared by typography and tooltips. */
-final class DetailScreen extends ClientScreen {
+final class DetailScreen extends PanelPage {
     private static final Detail[][] TIPS={{TOOLTIPS,CORNER,SHADOW,STRENGTH,SEPARATOR,CENTER,RARITY},
         {TIP_TOP,TIP_BOTTOM,EDGE_TOP,EDGE_BOTTOM,TIP_WIDTH,SPEED,RTL},
         {PAD_X,PAD_Y,MARGIN,FLOW,PERIOD,STROKE}};
@@ -69,7 +69,7 @@ final class DetailScreen extends ClientScreen {
         };
     }
     @Override void drawPage(GuiGraphicsExtractor g,int mx,int my){
-        var c=new Canvas(g,font);ModernText.beginFrame();
+        var c=new Canvas(g,font);
         float x=(mx-ox)/k,y=(my-oy)/k;
         int accent=parent.style.light,fill=parent.style.fill;
         c.translate(ox,oy);g.pose().scale(k);
@@ -223,7 +223,8 @@ final class DetailScreen extends ClientScreen {
         if(pending!=null&&e.key()!=KEY_ESCAPE)return true;
         switch(e.key()){
             case KEY_TAB->{tab=Math.floorMod(tab+(e.hasShiftDown()?-1:1),groups.length);focus=-1;drag=null;}
-            case KEY_UP,KEY_DOWN->focus=Math.floorMod(focus+(e.key()==KEY_UP?-1:1),groups[tab].length);
+            case KEY_UP->focus=(focus<=0?groups[tab].length:focus)-1;
+            case KEY_DOWN->focus=(focus+1)%groups[tab].length;
             case KEY_SPACE,KEY_LEFT,KEY_RIGHT->{if(focus>=0)change(groups[tab][focus],e.key()==KEY_LEFT?-1:1);}
             case KEY_RETURN,KEY_NUMPADENTER->{
                 if(!tips&&tab==0&&focus==0)openFonts();else save();

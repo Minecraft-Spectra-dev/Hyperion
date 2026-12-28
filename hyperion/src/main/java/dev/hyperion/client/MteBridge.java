@@ -15,6 +15,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.function.BiConsumer;
 
@@ -138,8 +139,9 @@ public final class MteBridge {
             if(codes[i]==0)throw TextLayoutEngine.UNSUPPORTED;
             float next=i+1==n?total:Math.clamp(pos[2*i+2],pen,total);
             var face=(EngineFace)layout.getFont(i);
+            int refusals=TypeAtlas.refusals();
             var tile=face.tile(codes[i],px);
-            if(tile==null && TypeAtlas.exhausted())throw TextLayoutEngine.UNSUPPORTED;
+            if(tile==null && TypeAtlas.refusals()!=refusals)throw TextLayoutEngine.UNSUPPORTED;
             letters[i]=new Typesetter.Letter(tile,next-pen,pos[2*i]-pen,pos[2*i+1]);
             pen=next;
         }
@@ -191,17 +193,29 @@ public final class MteBridge {
             return super.headByWidth(text,width,style);
         }
         @Override public void splitLines(String text,int width,Style style,boolean endSpace,LinePosConsumer lines){
-            if(active())try{
-                engine().splitter().splitLines(text,width,style,endSpace,lines);
-                return;
-            }catch(TextLayoutEngine.UnsupportedRun ignored){}
+            if(active()){
+                // Hand the lines over only once all of them are known, so that a fallback never repeats any.
+                var ready=new ArrayList<Runnable>();
+                boolean done=false;
+                try{
+                    engine().splitter().splitLines(text,width,style,endSpace,
+                        (lineStyle,start,end)->ready.add(()->lines.accept(lineStyle,start,end)));
+                    done=true;
+                }catch(RuntimeException|LinkageError|java.awt.AWTError e){report(e);}
+                if(done){ready.forEach(Runnable::run);return;}
+            }
             super.splitLines(text,width,style,endSpace,lines);
         }
         @Override public void splitLines(FormattedText text,int width,Style style,BiConsumer<FormattedText,Boolean> lines){
-            if(active())try{
-                engine().splitter().splitLines(text,width,style,lines);
-                return;
-            }catch(TextLayoutEngine.UnsupportedRun ignored){}
+            if(active()){
+                var ready=new ArrayList<Runnable>();
+                boolean done=false;
+                try{
+                    engine().splitter().splitLines(text,width,style,(line,wrapped)->ready.add(()->lines.accept(line,wrapped)));
+                    done=true;
+                }catch(RuntimeException|LinkageError|java.awt.AWTError e){report(e);}
+                if(done){ready.forEach(Runnable::run);return;}
+            }
             super.splitLines(text,width,style,lines);
         }
     }

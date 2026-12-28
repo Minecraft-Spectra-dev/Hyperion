@@ -15,7 +15,7 @@ import static dev.hyperion.client.Canvas.*;
 import static dev.hyperion.client.UiLang.tr;
 
 /** Nested preview. Confirm returns a draft to Typography, which owns the disk transaction. */
-final class FontPickerScreen extends ClientScreen {
+final class FontPickerScreen extends PanelPage {
     private static final String[] FILTERS={"fonts.all","fonts.system","fonts.local","fonts.recent"};
     private static final String[] ICONS={"layers","font","folder","clock"};
     private static final int TOP=101,ROW=58,HEIGHT=406,LEFT=238,RIGHT=665;
@@ -213,7 +213,7 @@ final class FontPickerScreen extends ClientScreen {
         if(hover!=over){hover=over;hoverAlpha=0;}
         hoverAlpha+=(1-hoverAlpha)*ease;
         int accent=panel.style.light,fill=panel.style.fill;
-        ModernText.beginFrame();var c=new Canvas(g,font);
+        var c=new Canvas(g,font);
         c.translate(ox,oy);g.pose().scale(k);
         try{
             panel.style.shell(c);c.wordmark(20,25,175);

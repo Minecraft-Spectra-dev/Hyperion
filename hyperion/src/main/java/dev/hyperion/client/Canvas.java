@@ -89,7 +89,9 @@ final class Canvas {
         mat.pushMatrix();
         mat.translate(x,y);
         mat.scale(w/sw,h/sh);
-        g.blit(GuiDraw.TEXTURED,r.id,0,0,(float)(r.u+u),(float)(r.v+v),sw,sh,ATLAS,r.pageHeight,tint);
+        GuiBounds.exact=true;
+        try{g.blit(GuiDraw.TEXTURED,r.id,0,0,(float)(r.u+u),(float)(r.v+v),sw,sh,ATLAS,r.pageHeight,tint);}
+        finally{GuiBounds.exact=false;}
         mat.popMatrix();
     }
     /** Keep 2x atlas corners round and outline thickness constant as the box resizes. */
@@ -136,7 +138,9 @@ final class Canvas {
         var m=g.pose();
         m.pushMatrix();
         m.translate(x,y).scale(w,h);
-        g.fill(0,0,1,1,argb(rgb,opacity));
+        GuiBounds.exact=true;
+        try{g.fill(0,0,1,1,argb(rgb,opacity));}
+        finally{GuiBounds.exact=false;}
         m.popMatrix();
     }
     void rail(float x,float y,float width,float height,int rgb,float opacity){
