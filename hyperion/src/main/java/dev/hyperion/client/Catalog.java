@@ -6,6 +6,7 @@ import net.minecraft.client.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.*;
 import net.minecraft.client.gui.screens.options.controls.*;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import java.util.*;
 import static dev.hyperion.client.PanelScreen.*;
@@ -82,6 +83,31 @@ final class Catalog {
         var item=new Item("bind."+group+"."+key.getName(),group,name,hint);
         entries.put(item,new Entry(icon,accent,s->s.capture(item),key));
     }
+    static boolean config(Item item){return item.group()==MODS&&item.key().startsWith("config.");}
+    /** Names and descriptions translated for Mod Menu, as in its own list. */
+    private static String translated(String kind,String id,String fallback){
+        return Language.getInstance().getOrDefault("modmenu."+kind+"Translation."+id,fallback).replaceAll("\\s+"," ").strip();
+    }
+    /** Every other mod with a config screen in Mod Menu, by name. Mods with an entry of their own are left out. */
+    private void configs(){
+        try{
+            var configurable=ModScreens.configurable();
+            var known=new HashSet<>(Set.of("minecraft","hyperion"));
+            for(var item:entries.keySet())if(item.group()==MODS)known.add(item.key());
+            if(entries.keySet().stream().anyMatch(t->t.key().equals("shaderpacks")))known.add("iris");
+            record Mod(String id,String name,String hint){}
+            var mods=new ArrayList<Mod>();
+            for(var mod:FabricLoader.getInstance().getAllMods()){
+                var meta=mod.getMetadata();
+                String id=meta.getId();
+                if(known.contains(id)||!configurable.test(id))continue;
+                String name=translated("name",id,meta.getName()),hint=translated("description",id,meta.getDescription());
+                mods.add(new Mod(id,name.isEmpty()?id:name,hint.isEmpty()?"@option.mod_config.hint":hint));
+            }
+            mods.sort(Comparator.comparing(Mod::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Mod::id));
+            for(var mod:mods)shortcut(MODS,"config."+mod.id,mod.name,mod.hint,"puzzle",0x80dacc,ModScreens.config(mod.id));
+        }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
+    }
     Catalog(Minecraft mc){
         var loader=FabricLoader.getInstance();
         var opts=mc.options;
@@ -138,6 +164,7 @@ final class Catalog {
                 for(var value:source.getEntrypoint().settings())setting(MODS,"mod."+mod+"."+value.id(),value,"puzzle",0x80dacc);
             }catch(LinkageError|RuntimeException e){HyperionClient.report(e);}
         }
+        if(loader.isModLoaded("modmenu"))configs();
         setting(GAME,"fov",GameOptions.slider("fov",opts.fov(),30,110,70,Catalog::fov),"eye",0x89dbbf);
         shortcut(GAME,"video","@option.video","@option.video.hint","view",0x8caaff,s->{
             if(!NativeOptions.press(s,"options.video"))mc.gui.setScreen(new VideoSettingsScreen(s,mc,opts));

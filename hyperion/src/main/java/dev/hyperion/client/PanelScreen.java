@@ -39,16 +39,24 @@ public final class PanelScreen extends PanelPage {
             new Section("group.layout","custom_home","home_edit","bedrock","smooth_scroll","title_music")),
         KEYS,List.of(new Section("group.all"),new Section("group.conflict"),new Section("group.unbound")));
     private final int[] activeSection=new int[tabs.length];
-    private List<Section> sections(){return sections.getOrDefault(tab,List.of());}
+    /** Mods without an entry of their own are listed apart, unless there is nothing to keep them apart from. */
+    private static final List<Section> modSections=List.of(new Section("group.main"),new Section("group.more"));
+    private boolean splitMods;
+    private List<Section> sections(){return sections(tab);}
+    private List<Section> sections(int group){
+        return group==MODS&&splitMods?modSections:sections.getOrDefault(group,List.of());
+    }
     private int sectionOf(Item t){
+        if(t.group==MODS)return splitMods&&Catalog.config(t)?1:0;
         var groups=sections.getOrDefault(t.group,List.of());
         for(int i=0;i<groups.size();i++)if(groups.get(i).keys.contains(t.key))return i;
         return 0;
     }
     private String location(Item t){
         if(t.group==HOME)return UiLang.tr("nav.hud");
-        if(!sections.containsKey(t.group))return tabTitle(t.group);
-        return tabTitle(t.group)+"  /  "+UiLang.tr(sections.get(t.group).get(sectionOf(t)).name);
+        var groups=sections(t.group);
+        if(groups.isEmpty())return tabTitle(t.group);
+        return tabTitle(t.group)+"  /  "+UiLang.tr(groups.get(sectionOf(t)).name);
     }
     List<Item> favoriteItems(){
         var list=new ArrayList<Item>();
@@ -248,6 +256,8 @@ public final class PanelScreen extends PanelPage {
         allItems.addAll(Appearance.items);
         allItems.addAll(catalog.settings.keySet());
         allItems.addAll(catalog.entries.keySet());
+        var mods=allItems.stream().filter(t->t.group==MODS).toList();
+        splitMods=mods.stream().anyMatch(Catalog::config)&&!mods.stream().allMatch(Catalog::config);
         parent=from;
         swatchOn[appearance.hue().ordinal()]=1;
         for(Item item:allItems){
@@ -387,6 +397,7 @@ public final class PanelScreen extends PanelPage {
                 var keys=sections().get(activeSection[tab]).keys;
                 yield keys.stream().map(key->allItems.stream().filter(t->t.key.equals(key)).findFirst().orElseThrow()).toList();
             }
+            case MODS->allItems.stream().filter(t->t.group==MODS&&sectionOf(t)==activeSection[MODS]).toList();
             default->allItems.stream().filter(t->t.group==tab).toList();
         };
         else cards=allItems.stream().filter(t->{

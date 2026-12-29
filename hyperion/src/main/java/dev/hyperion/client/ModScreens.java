@@ -4,6 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /** Resolve the same optional screen factories without a dependency on Mod Menu. */
 final class ModScreens {
@@ -39,6 +40,19 @@ final class ModScreens {
     static Catalog.Action modList() throws ReflectiveOperationException {
         var create=type("com.terraformersmc.modmenu.api.ModMenuApi").getMethod("createModsScreen",Screen.class);
         return parent->show(create.invoke(null,parent));
+    }
+    private static final String MOD_MENU="com.terraformersmc.modmenu.ModMenu";
+    /** Whether Mod Menu has a config screen for a mod id. It leaves out those hidden in its own settings. */
+    static Predicate<String> configurable() throws ReflectiveOperationException {
+        var check=type(MOD_MENU).getMethod("hasConfigScreen",String.class);
+        return id->{
+            try{return (boolean)check.invoke(null,id);}
+            catch(ReflectiveOperationException e){throw new IllegalStateException("Mod Menu config of "+id,e);}
+        };
+    }
+    static Catalog.Action config(String id) throws ReflectiveOperationException {
+        var create=type(MOD_MENU).getMethod("getConfigScreen",String.class,Screen.class);
+        return parent->show(create.invoke(null,id,parent));
     }
     static Catalog.Action shaderPacks() throws ReflectiveOperationException {
         var api=type("net.irisshaders.iris.api.v0.IrisApi");
