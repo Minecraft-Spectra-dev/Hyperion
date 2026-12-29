@@ -18,7 +18,7 @@
 
 ## 语言
 
-点击「选项」，再选择「原版界面 → 语言」，选择简体中文、English (US)、English (UK)、Français (France) 或 Русский。Hyperion 在资源重载后跟随切换。未提供译文的语言使用 Minecraft 的英语回退。
+点击「选项」，在「原版设置」页打开「语言」，选择简体中文、English (US)、English (UK)、Français (France) 或 Русский。Hyperion 在资源重载后跟随切换。未提供译文的语言使用 Minecraft 的英语回退。
 
 | 资源 | 语言 | 收藏页标题 |
 | --- | --- | --- |

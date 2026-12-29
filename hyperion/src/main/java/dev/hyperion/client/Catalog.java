@@ -35,6 +35,12 @@ final class Catalog {
             case VOX->"Vox Lumen 光追 光线追踪 路径追踪 降噪 采样 重建 调试 调色 曝光 色调映射 饱和度 DLSS DLAA ray tracing denoise samples color grading exposure tone mapping";
             case "super_resolution"->"超分辨率 超分 缩放 放大 帧率 画质 Super Resolution upscaling FSR DLSS SGSR NIS";
             case "jade"->"Jade 玉 方块 实体 目标信息";
+            case "resourcepacks"->"材质包 纹理包 资源包 texture pack resourcepack";
+            case "language"->"切换语言 中文 英文 english locale translation";
+            case "skin"->"皮肤 外观 披风 主手 cape cloak main hand model";
+            case "online"->"联机 多人 服务器 realms server multiplayer";
+            case "telemetry"->"隐私 数据收集 privacy";
+            case "credits"->"制作人员 致谢 署名 许可 license";
             default->"";
         };
     }
@@ -42,6 +48,12 @@ final class Catalog {
         var item=new Item(key,group,name,hint);
         entries.put(item,new Entry(icon,accent,action,null));
         return item;
+    }
+    /** Press the vanilla button, so replacements by other mods and its own return path are kept. */
+    private void vanilla(String key,String icon,int accent,String label){
+        link(GAME,key,"@option."+key,"@option."+key+".hint",icon,accent,s->{
+            if(!NativeOptions.press(s,label))throw new IllegalStateException("No usable options button: "+label);
+        });
     }
     private void binding(int group,KeyMapping key,String name,String hint,String icon,int accent){
         var item=new Item("bind."+group+"."+key.getName(),group,name,hint);
@@ -100,10 +112,17 @@ final class Catalog {
         link(GAME,"video","@option.video","@option.video.hint","view",0x8caaff,s->{
             if(!NativeOptions.press(s,"options.video"))mc.gui.setScreen(new VideoSettingsScreen(s,mc,opts));
         });
+        vanilla("resourcepacks","boxes",0xf6b67b,"options.resourcepack");
+        vanilla("language","languages",0x78debb,"options.language");
         link(GAME,"sound","@option.sound","@option.sound.hint","volume",0xffc38b,s->mc.gui.setScreen(new SoundOptionsScreen(s,opts)));
         link(GAME,"controls","@option.controls","@option.controls.hint","gamepad",0x91e8ca,s->mc.gui.setScreen(new ControlsScreen(s,opts)));
         link(GAME,"chat","@option.chat","@option.chat.hint","chat",0xbda1ff,s->mc.gui.setScreen(new ChatOptionsScreen(s,opts)));
         link(GAME,"accessibility","@option.accessibility","@option.accessibility.hint","access",0xff98b6,s->mc.gui.setScreen(new AccessibilityOptionsScreen(s,opts)));
         link(GAME,"keybinds","@option.keybinds","@option.keybinds.hint","keyboard",0x8bc1f5,s->s.showKeys(""));
+        vanilla("skin","armor",0xffbb7c,"options.skinCustomisation");
+        vanilla("online","signal",0x6fe0ba,"options.online");
+        // Vanilla disables this button when telemetry is unavailable.
+        if(mc.allowsTelemetry())vanilla("telemetry","progress",0xb9a6ff,"options.telemetry");
+        vanilla("credits","info",0x97c5ff,"options.credits_and_attribution");
     }
 }

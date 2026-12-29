@@ -395,7 +395,7 @@ public final class PanelScreen extends PanelPage {
                     default->"";
                 };
                 case APPEARANCE->Appearance.keywords(t.key)+" "+DetailScreen.terms(t.key);
-                case MODS->Catalog.aliases(t.key);
+                case MODS,GAME->Catalog.aliases(t.key);
                 case MUSIC->"音乐 歌曲 "+Tools.keywords(t.key);
                 case ASSIST->"游戏辅助 "+Tools.keywords(t.key);
                 default->"";
