@@ -275,6 +275,8 @@
   "hyperion.option.jei_keys.hint": "Item and recipe key binds",
   "hyperion.option.mousetweaks": "Mouse Tweaks",
   "hyperion.option.mousetweaks.hint": "Mouse gestures and scrolling",
+  "hyperion.option.fov": "FOV",
+  "hyperion.option.fov.hint": "Widen or narrow the view. Shared with the vanilla options. Right-click to restore the default.",
   "hyperion.option.video": "Video settings",
   "hyperion.option.video.hint": "Minecraft",
   "hyperion.option.sound": "Music and sounds",

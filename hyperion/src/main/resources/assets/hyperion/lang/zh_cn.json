@@ -769,6 +769,8 @@
   "hyperion.option.jei_keys.hint": "物品与配方按键",
   "hyperion.option.mousetweaks": "Mouse Tweaks",
   "hyperion.option.mousetweaks.hint": "鼠标手势与滚轮行为",
+  "hyperion.option.fov": "视场角",
+  "hyperion.option.fov.hint": "调整视野范围，数值越大画面越广。与原版设置同步，右键恢复默认。",
   "hyperion.option.video": "视频设置",
   "hyperion.option.video.hint": "Minecraft",
   "hyperion.option.sound": "音乐和声音",

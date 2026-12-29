@@ -275,6 +275,8 @@
   "hyperion.option.jei_keys.hint": "Touches des objets et recettes",
   "hyperion.option.mousetweaks": "Mouse Tweaks",
   "hyperion.option.mousetweaks.hint": "Gestes et molette de la souris",
+  "hyperion.option.fov": "Champ de vision",
+  "hyperion.option.fov.hint": "Élargit ou réduit la vue. Partagé avec les options du jeu. Clic droit pour rétablir la valeur par défaut.",
   "hyperion.option.video": "Options graphiques",
   "hyperion.option.video.hint": "Minecraft",
   "hyperion.option.sound": "Musique et sons",

@@ -306,6 +306,21 @@ Hyperion 不包含运行库。VoxLumen 负责硬件支持、下载源、文件�
 - 本地偏好存放于 `config/hyperion.properties`。按键由 Minecraft 自身保存。
 - 请先退出游戏并备份旧文件，再将与游戏版本匹配的 `+mc26.3.jar` 或 `+mc26.4.jar` 放入当前实例的 `mods` 文件夹。升级时停用旧版，仅保留一个启用的 Hyperion。
 
+## 接入其他模组的设置
+
+其他模组可以把自己的设置放进「模组设置」页。在 `fabric.mod.json` 声明客户端入口点 `hyperion:settings`，实现 `dev.hyperion.api.HyperionSettings`，返回 `HyperionSetting.toggle`、`slider` 或 `choice` 创建的设置。
+
+```java
+public final class MySettings implements HyperionSettings {
+    @Override public List<HyperionSetting<?>> settings() {
+        return List.of(HyperionSetting.slider("radius", "范围", "搜索半径", 1, 16, 8,
+            () -> MyConfig.radius, value -> MyConfig.radius = value, value -> value + " 格", MyConfig::save));
+    }
+}
+```
+
+Hyperion 不保存这些值，也不直接改写其他模组的配置文件。读取、写入和存盘都由该模组提供的函数完成。
+
 ## 构建
 
 模组图标和游戏内通知沿用 HYPERION 字标的斜切横杠 H。图标、文字标志和界面图集共用 `tools/wordmark.svg`。更新标志时先运行 `node tools/brand.cjs`，再运行 `python tools/paint.py`。仅重新生成字库不会覆盖模组图标。

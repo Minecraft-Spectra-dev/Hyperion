@@ -89,6 +89,8 @@ public final class PanelScreen extends PanelPage {
     String icon(Item item){
         var entry=catalog.entries.get(item);
         if(entry!=null)return entry.icon();
+        var bound=catalog.settings.get(item);
+        if(bound!=null)return bound.icon;
         if(Tools.items.contains(item))return Tools.icon(item);
         if(HudSettings.items.contains(item))return HudSettings.icons[HudSettings.items.indexOf(item)];
         return Appearance.icons[Appearance.items.indexOf(item)];
@@ -144,9 +146,14 @@ public final class PanelScreen extends PanelPage {
     private int pendingModifier=-1;
     Object read(Item t){
         if(catalog.entries.containsKey(t))return t.key;
+        var bound=catalog.settings.get(t);
+        if(bound!=null)return bound.get();
         return appearance.get(t.key);
     }
-    private Object original(Item t){return Appearance.defaults.get(t.key);}
+    private Object original(Item t){
+        var bound=catalog.settings.get(t);
+        return bound!=null?bound.initial():Appearance.defaults.get(t.key);
+    }
     private int scope(){
         if(cards.isEmpty()||!query.isBlank()||tab==HOME||tab==SAVED)return -1;
         if(Tools.group(tab))return tab;
@@ -165,6 +172,8 @@ public final class PanelScreen extends PanelPage {
     }
     String value(Item t,Object v){
         int n=v instanceof Integer i?i:0;
+        var bound=catalog.settings.get(t);
+        if(bound!=null&&t.slider())return bound.text(v);
         return switch(t.key){
             case "transparency","dimming","hud_opacity","hud_scale","gear_limit","gamma_percent" -> n+"%";
             case "effect_limit" -> UiLang.format("value.seconds",n);
@@ -235,6 +244,7 @@ public final class PanelScreen extends PanelPage {
         allItems.addAll(HudSettings.items);
         allItems.addAll(Tools.items);
         allItems.addAll(Appearance.items);
+        allItems.addAll(catalog.settings.keySet());
         allItems.addAll(catalog.entries.keySet());
         parent=from;
         swatchOn[appearance.hue().ordinal()]=1;
@@ -247,7 +257,7 @@ public final class PanelScreen extends PanelPage {
     }
     static float progress(Item item,Object v){
         if(v instanceof Boolean b)return b?1:0;
-        if(v instanceof Integer i)return (i-item.lo)/(float)(item.hi-item.lo);
+        if(v instanceof Integer i)return clamp((i-item.lo)/(float)(item.hi-item.lo));
         return 0;
     }
     static boolean segmented(Item item){
@@ -766,7 +776,8 @@ public final class PanelScreen extends PanelPage {
             return;
         }
         int i=Tools.items.contains(item)?Tools.items.indexOf(item):HudSettings.items.contains(item)?HudSettings.items.indexOf(item):Appearance.items.indexOf(item);
-        int accent=blend(accents[i%accents.length],WHITE,.10f*style.glass);
+        var bound=catalog.settings.get(item);
+        int accent=blend(bound!=null?bound.accent:accents[i%accents.length],WHITE,.10f*style.glass);
         c.draw("tile",20,18,34,34,accent,.125f+.055f*m.hot);
         c.icon(icon(item),37,35,21,accent);
         c.bounded(item.name(),66,35,18,true,BODY,titleRoom(item));
@@ -801,7 +812,7 @@ public final class PanelScreen extends PanelPage {
                 c.description(HyperionClient.hud.music.lyricStatus(),22,88,315,style.sub);
             }else c.description(hint,22,88,315,style.sub);
         }else if(slider){
-            String str=value(item,v);
+            String str=c.fit(value(item,v),16,true,105);
             float ww=c.width(str,16,true)+19;
             c.draw("numberBg",335-ww,21.5f,ww,27,0x101010,.43f*style.glass);
             boolean preset=item.key.equals("gamma_percent")&&!appearance.enabled("gamma_override")&&!adjustingGamma();
@@ -1034,10 +1045,16 @@ public final class PanelScreen extends PanelPage {
     private void apply(Item item,Object v,boolean restore){
         try{
             if(!preference(item))return;
+            var bound=catalog.settings.get(item);
+            if(bound!=null){
+                bound.set(v);
+                feedback(UiLang.format(restore?"panel.restored":"panel.saved",item.name()),false);
+                return;
+            }
             appearance.set(item.key,v);
             if(!restore&&item.key.equals("gamma_percent"))appearance.set("gamma_override",true);
             if(saveAppearance())feedback(UiLang.format(restore?"panel.restored":"panel.saved",item.name()),false);
-        }catch(RuntimeException|LinkageError e){
+        }catch(IOException|RuntimeException|LinkageError e){
             feedback(UiLang.tr("panel.apply_error"),true);
             HyperionClient.report(e);
         }

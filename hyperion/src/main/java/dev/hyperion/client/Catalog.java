@@ -1,11 +1,12 @@
 package dev.hyperion.client;
 
-import dev.hyperion.api.HyperionPage;
+import dev.hyperion.api.*;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.*;
 import net.minecraft.client.gui.screens.options.controls.*;
+import net.minecraft.network.chat.Component;
 import java.util.*;
 import static dev.hyperion.client.PanelScreen.*;
 
@@ -16,6 +17,8 @@ final class Catalog {
     @FunctionalInterface interface Action { void open(PanelScreen parent) throws ReflectiveOperationException; }
     @FunctionalInterface private interface Resolver { Action get() throws ReflectiveOperationException; }
     final Map<Item,Entry> entries=new LinkedHashMap<>();
+    /** Values kept by the game or by other mods, edited in place. */
+    final Map<Item,Bound<?>> settings=new LinkedHashMap<>();
     /** Opens Mod Menu, or null without it. */
     final Action modList;
     private static final int MINI=0x78debb,WORLD=0x8cbcff,JEI=0xffc17d;
@@ -35,6 +38,7 @@ final class Catalog {
             case VOX->"Vox Lumen 光追 光线追踪 路径追踪 降噪 采样 重建 调试 调色 曝光 色调映射 饱和度 DLSS DLAA ray tracing denoise samples color grading exposure tone mapping";
             case "super_resolution"->"超分辨率 超分 缩放 放大 帧率 画质 Super Resolution upscaling FSR DLSS SGSR NIS";
             case "jade"->"Jade 玉 方块 实体 目标信息";
+            case "fov"->"FOV 视野 视角 视场 广角 field of view";
             case "resourcepacks"->"材质包 纹理包 资源包 texture pack resourcepack";
             case "language"->"切换语言 中文 英文 english locale translation";
             case "skin"->"皮肤 外观 披风 主手 cape cloak main hand model";
@@ -48,6 +52,16 @@ final class Catalog {
         var item=new Item(key,group,name,hint);
         entries.put(item,new Entry(icon,accent,action,null));
         return item;
+    }
+    private void setting(int group,String key,HyperionSetting<?> value,String icon,int accent){
+        settings.put(new Item(key,group,value.title(),value.description(),value.min(),value.max()),new Bound<>(value,icon,accent));
+    }
+    private static String fov(int degrees){
+        return switch(degrees){
+            case 70->Component.translatable("options.fov.min").getString();
+            case 110->Component.translatable("options.fov.max").getString();
+            default->Integer.toString(degrees);
+        };
     }
     /** Press the vanilla button, so replacements by other mods and its own return path are kept. */
     private void vanilla(String key,String icon,int accent,String label){
@@ -109,6 +123,13 @@ final class Catalog {
                     "puzzle",0x80dacc,s->mc.gui.setScreen(Objects.requireNonNull(page.create(s))));
             }catch(LinkageError|RuntimeException e){HyperionClient.report(e);}
         }
+        for(var source:loader.getEntrypointContainers("hyperion:settings",HyperionSettings.class)){
+            try{
+                String mod=source.getProvider().getMetadata().getId();
+                for(var value:source.getEntrypoint().settings())setting(MODS,"mod."+mod+"."+value.id(),value,"puzzle",0x80dacc);
+            }catch(LinkageError|RuntimeException e){HyperionClient.report(e);}
+        }
+        setting(GAME,"fov",GameOptions.slider("fov",opts.fov(),30,110,70,Catalog::fov),"eye",0x89dbbf);
         link(GAME,"video","@option.video","@option.video.hint","view",0x8caaff,s->{
             if(!NativeOptions.press(s,"options.video"))mc.gui.setScreen(new VideoSettingsScreen(s,mc,opts));
         });
