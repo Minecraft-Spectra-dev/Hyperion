@@ -9,7 +9,7 @@ final class Bound<T> {
     final int accent;
     private final HyperionSetting<T> setting;
     private T last;
-    private boolean failed;
+    private boolean failed,readable;
     Bound(HyperionSetting<T> setting,String icon,int accent){
         this.setting=setting;this.icon=icon;this.accent=accent;
         last=setting.initial();
@@ -19,8 +19,9 @@ final class Bound<T> {
         try{
             T now=setting.reader().get();
             if(now==null)throw new IllegalStateException("No value: "+setting.id());
-            last=now;
+            last=now;readable=true;
         }catch(RuntimeException|LinkageError e){
+            readable=false;
             if(!failed)HyperionClient.report(e);
             failed=true;
         }
@@ -40,8 +41,10 @@ final class Bound<T> {
     }
     void set(Object value)throws IOException{
         T next=cast(value);
-        if(next.equals(get()))return;
+        // Without a readable value the choice is always written, even if it matches the one on display.
+        if(next.equals(get())&&readable)return;
         setting.writer().accept(next);
+        last=next;
         setting.saver().save();
     }
 }
