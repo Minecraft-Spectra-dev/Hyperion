@@ -40,6 +40,12 @@ final class ModScreens {
         var create=type("com.terraformersmc.modmenu.api.ModMenuApi").getMethod("createModsScreen",Screen.class);
         return parent->show(create.invoke(null,parent));
     }
+    static Catalog.Action shaderPacks() throws ReflectiveOperationException {
+        var api=type("net.irisshaders.iris.api.v0.IrisApi");
+        var instance=api.getMethod("getInstance");
+        var create=api.getMethod("openMainIrisScreenObj",Object.class);
+        return parent->show(create.invoke(instance.invoke(null),parent));
+    }
     static Catalog.Action superResolution() throws ReflectiveOperationException {
         var builder=type("io.homo.superresolution.common.gui.ConfigScreenBuilder");
         var create=builder.getMethod("create");

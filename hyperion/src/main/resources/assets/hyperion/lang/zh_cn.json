@@ -783,6 +783,8 @@
   "hyperion.option.accessibility.hint": "Minecraft",
   "hyperion.option.keybinds": "按键绑定",
   "hyperion.option.keybinds.hint": "原版与模组快捷键",
+  "hyperion.option.shaderpacks": "光影包",
+  "hyperion.option.shaderpacks.hint": "Iris",
   "hyperion.option.resourcepacks": "资源包",
   "hyperion.option.resourcepacks.hint": "Minecraft",
   "hyperion.option.language": "语言",

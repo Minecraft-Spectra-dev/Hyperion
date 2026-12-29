@@ -81,7 +81,7 @@ final class WheelScreen extends ClientScreen {
             c.centered(name,0,9,14,true,BODY,82);
             Object v=panel.read(t);
             if(v instanceof Boolean b)c.rail(-9,26,18,4,b?MINT:0x797979,1);
-            else c.center(c.fit(t.shortcut()?panel.actionLabel(t):panel.value(t,v),12,true,80),0,28,12,true,SUB);
+            else c.center(c.fit(panel.shortcut(t)?panel.actionLabel(t):panel.value(t,v),12,true,80),0,28,12,true,SUB);
             c.restore();
         }
         c.restore();ModernText.flush();

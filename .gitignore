@@ -68,6 +68,7 @@ hyperion.properties*
 !/hyperion/src/main/resources/assets/hyperion/ui/semibold.ttf
 
 # Local verification harness and screenshots
+local-build*
 /checks/
 /run*.ps1
 /verify*.ps1

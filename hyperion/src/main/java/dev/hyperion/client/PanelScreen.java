@@ -58,7 +58,8 @@ public final class PanelScreen extends PanelPage {
         return list;
     }
     private boolean preference(Item t){return !catalog.entries.containsKey(t);}
-    private boolean canStar(Item t){return preference(t)||t.shortcut();}
+    boolean shortcut(Item t){return catalog.shortcuts.contains(t);}
+    private boolean canStar(Item t){return preference(t)||shortcut(t);}
     private void star(Item t){
         if(!canStar(t))return;
         boolean add=appearance.toggleFavorite(t.key);
@@ -77,7 +78,7 @@ public final class PanelScreen extends PanelPage {
         }
     }
     private float starX(Item t){
-        if(t.shortcut())return 285;
+        if(shortcut(t))return 285;
         return Math.min(titleRoom(t)+83,83+new Canvas(null,font).width(t.name(),18,true));
     }
     private int titleRoom(Item t){
@@ -108,7 +109,7 @@ public final class PanelScreen extends PanelPage {
         activeSection[tab]=i;refresh();blurSearch();
     }
     void wheelAction(Item t){
-        if(t.shortcut()){
+        if(shortcut(t)){
             // Wheel shortcuts return directly to the game, without an intermediate panel.
             try{catalog.entries.get(t).action().open(null);}
             catch(ReflectiveOperationException|LinkageError|RuntimeException e){
@@ -137,7 +138,8 @@ public final class PanelScreen extends PanelPage {
         public String hint(){return UiLang.label(hint);}
         boolean slider(){return hi>lo;}
         boolean swatches(){return key.equals("accent");}
-        boolean shortcut(){return group==MODS&&key.equals(Catalog.VOX);}
+        /** Its logo is larger than the icons of other links. */
+        boolean logo(){return group==MODS&&key.equals(Catalog.VOX);}
     }
     final List<Item> allItems=new ArrayList<>();
     final Catalog catalog;
@@ -167,7 +169,7 @@ public final class PanelScreen extends PanelPage {
     }
     boolean adjustingGamma(){return sliding!=null&&sliding.key.equals("gamma_percent");}
     String actionLabel(Item t){
-        if(t.shortcut())return UiLang.tr("value.open");
+        if(shortcut(t))return UiLang.tr("value.open");
         return read(t) instanceof Boolean b?value(t,!b):UiLang.tr("value.edit");
     }
     String value(Item t,Object v){
@@ -843,16 +845,16 @@ public final class PanelScreen extends PanelPage {
         boolean saved=favorites.contains(item.key);
         float x=starX(item);
         if(starOver==item)c.icon("starDot",x,35,27,0xffce74,.14f);
-        c.icon(saved?"saved":"star",x,35,item.shortcut()?19:16,saved||starOver==item?0xffce74:SUB,
-            saved||starOver==item?1:(item.shortcut()?.72f:.38f)+.48f*m.hot);
+        c.icon(saved?"saved":"star",x,35,shortcut(item)?19:16,saved||starOver==item?0xffce74:SUB,
+            saved||starOver==item?1:(shortcut(item)?.72f:.38f)+.48f*m.hot);
     }
     private void drawLink(Canvas c,Item item,Catalog.Entry e,Motion m){
         boolean editing=recording==item;
         int accent=e.accent();
         c.draw("tile",20,18,36,36,accent,.13f+.07f*m.hot);
-        c.icon(e.icon(),38,36,item.shortcut()?30:22,accent);
-        c.text(c.fit(item.name(),19,true,item.shortcut()?198:237),68,36,19,true,BODY);
-        if(item.shortcut())drawStar(c,item,m);
+        c.icon(e.icon(),38,36,item.logo()?30:22,accent);
+        c.text(c.fit(item.name(),19,true,shortcut(item)?198:237),68,36,19,true,BODY);
+        if(shortcut(item))drawStar(c,item,m);
         if(e.binding()!=null){
             String name=editing?"…":e.binding().getTranslatedKeyMessage().getString();
             name=c.fit(name,15,true,105);

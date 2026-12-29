@@ -19,14 +19,19 @@ final class Catalog {
     final Map<Item,Entry> entries=new LinkedHashMap<>();
     /** Values kept by the game or by other mods, edited in place. */
     final Map<Item,Bound<?>> settings=new LinkedHashMap<>();
+    /** Links that open a screen by themselves. They can be starred, and the wheel opens them without a panel behind. */
+    final Set<Item> shortcuts=new HashSet<>();
     /** Opens Mod Menu, or null without it. */
     final Action modList;
     private static final int MINI=0x78debb,WORLD=0x8cbcff,JEI=0xffc17d;
     private boolean optional(String id,String name,String hint,String icon,int color,Resolver resolver){
+        return optional(MODS,id,id,name,hint,icon,color,resolver);
+    }
+    private boolean optional(int group,String id,String key,String name,String hint,String icon,int color,Resolver resolver){
         if(!FabricLoader.getInstance().isModLoaded(id))return false;
         try{
             var action=resolver.get();
-            if(action!=null){link(MODS,id,name,hint,icon,color,action);return true;}
+            if(action!=null){shortcut(group,key,name,hint,icon,color,action);return true;}
         }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
         return false;
     }
@@ -39,6 +44,7 @@ final class Catalog {
             case "super_resolution"->"超分辨率 超分 缩放 放大 帧率 画质 Super Resolution upscaling FSR DLSS SGSR NIS";
             case "jade"->"Jade 玉 方块 实体 目标信息";
             case "fov"->"FOV 视野 视角 视场 广角 field of view";
+            case "shaderpacks"->"Iris 光影 光影包 着色器 shader shaders shaderpack";
             case "resourcepacks"->"材质包 纹理包 资源包 texture pack resourcepack";
             case "language"->"切换语言 中文 英文 english locale translation";
             case "skin"->"皮肤 外观 披风 主手 cape cloak main hand model";
@@ -53,6 +59,9 @@ final class Catalog {
         entries.put(item,new Entry(icon,accent,action,null));
         return item;
     }
+    private void shortcut(int group,String key,String name,String hint,String icon,int accent,Action action){
+        shortcuts.add(link(group,key,name,hint,icon,accent,action));
+    }
     private void setting(int group,String key,HyperionSetting<?> value,String icon,int accent){
         settings.put(new Item(key,group,value.title(),value.description(),value.min(),value.max()),new Bound<>(value,icon,accent));
     }
@@ -65,7 +74,7 @@ final class Catalog {
     }
     /** Press the vanilla button, so replacements by other mods and its own return path are kept. */
     private void vanilla(String key,String icon,int accent,String label){
-        link(GAME,key,"@option."+key,"@option."+key+".hint",icon,accent,s->{
+        shortcut(GAME,key,"@option."+key,"@option."+key+".hint",icon,accent,s->{
             if(!NativeOptions.press(s,label))throw new IllegalStateException("No usable options button: "+label);
         });
     }
@@ -99,7 +108,7 @@ final class Catalog {
         if(loader.isModLoaded("mousetweaks")){
             try{
                 var ctor=Class.forName("yalter.mousetweaks.ConfigScreen",false,getClass().getClassLoader()).asSubclass(Screen.class).getConstructor(Screen.class);
-                link(MODS,"mousetweaks","@option.mousetweaks","@option.mousetweaks.hint","pointer",0x97c5ff,s->mc.gui.setScreen(ctor.newInstance(s)));
+                shortcut(MODS,"mousetweaks","@option.mousetweaks","@option.mousetweaks.hint","pointer",0x97c5ff,s->mc.gui.setScreen(ctor.newInstance(s)));
             }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
         }
         optional("super_resolution","@option.super_resolution","@option.super_resolution.hint","gauge",0xb9a6ff,ModScreens::superResolution);
@@ -130,15 +139,16 @@ final class Catalog {
             }catch(LinkageError|RuntimeException e){HyperionClient.report(e);}
         }
         setting(GAME,"fov",GameOptions.slider("fov",opts.fov(),30,110,70,Catalog::fov),"eye",0x89dbbf);
-        link(GAME,"video","@option.video","@option.video.hint","view",0x8caaff,s->{
+        shortcut(GAME,"video","@option.video","@option.video.hint","view",0x8caaff,s->{
             if(!NativeOptions.press(s,"options.video"))mc.gui.setScreen(new VideoSettingsScreen(s,mc,opts));
         });
+        optional(GAME,"iris","shaderpacks","@option.shaderpacks","@option.shaderpacks.hint","rays",0xffcb81,ModScreens::shaderPacks);
         vanilla("resourcepacks","boxes",0xf6b67b,"options.resourcepack");
         vanilla("language","languages",0x78debb,"options.language");
-        link(GAME,"sound","@option.sound","@option.sound.hint","volume",0xffc38b,s->mc.gui.setScreen(new SoundOptionsScreen(s,opts)));
-        link(GAME,"controls","@option.controls","@option.controls.hint","gamepad",0x91e8ca,s->mc.gui.setScreen(new ControlsScreen(s,opts)));
-        link(GAME,"chat","@option.chat","@option.chat.hint","chat",0xbda1ff,s->mc.gui.setScreen(new ChatOptionsScreen(s,opts)));
-        link(GAME,"accessibility","@option.accessibility","@option.accessibility.hint","access",0xff98b6,s->mc.gui.setScreen(new AccessibilityOptionsScreen(s,opts)));
+        shortcut(GAME,"sound","@option.sound","@option.sound.hint","volume",0xffc38b,s->mc.gui.setScreen(new SoundOptionsScreen(s,opts)));
+        shortcut(GAME,"controls","@option.controls","@option.controls.hint","gamepad",0x91e8ca,s->mc.gui.setScreen(new ControlsScreen(s,opts)));
+        shortcut(GAME,"chat","@option.chat","@option.chat.hint","chat",0xbda1ff,s->mc.gui.setScreen(new ChatOptionsScreen(s,opts)));
+        shortcut(GAME,"accessibility","@option.accessibility","@option.accessibility.hint","access",0xff98b6,s->mc.gui.setScreen(new AccessibilityOptionsScreen(s,opts)));
         link(GAME,"keybinds","@option.keybinds","@option.keybinds.hint","keyboard",0x8bc1f5,s->s.showKeys(""));
         vanilla("skin","armor",0xffbb7c,"options.skinCustomisation");
         vanilla("online","signal",0x6fe0ba,"options.online");

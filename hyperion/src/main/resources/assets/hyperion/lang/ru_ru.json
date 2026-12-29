@@ -289,6 +289,8 @@
   "hyperion.option.accessibility.hint": "Minecraft",
   "hyperion.option.keybinds": "Клавиши",
   "hyperion.option.keybinds.hint": "Клавиши игры и модов",
+  "hyperion.option.shaderpacks": "Наборы шейдеров",
+  "hyperion.option.shaderpacks.hint": "Iris",
   "hyperion.option.resourcepacks": "Наборы ресурсов",
   "hyperion.option.resourcepacks.hint": "Minecraft",
   "hyperion.option.language": "Язык",

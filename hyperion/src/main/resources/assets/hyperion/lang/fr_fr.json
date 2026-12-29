@@ -289,6 +289,8 @@
   "hyperion.option.accessibility.hint": "Minecraft",
   "hyperion.option.keybinds": "Touches",
   "hyperion.option.keybinds.hint": "Raccourcis du jeu et des mods",
+  "hyperion.option.shaderpacks": "Packs de shaders",
+  "hyperion.option.shaderpacks.hint": "Iris",
   "hyperion.option.resourcepacks": "Packs de ressources",
   "hyperion.option.resourcepacks.hint": "Minecraft",
   "hyperion.option.language": "Langue",
