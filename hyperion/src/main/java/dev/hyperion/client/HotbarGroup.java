@@ -25,20 +25,26 @@ public final class HotbarGroup {
     static Box box(HudLayout layout,float k,int width,int height){
         return layout.place(KEY,WIDTH/k,HEIGHT/k,1,width/k,height/k,(width/2-WIDTH/2)/k,(height-HEIGHT)/k);
     }
-    private static LayoutScreen editor(){
+    /** Where the armor bar goes inside the group: at its left edge, 49 above the bottom. */
+    static Box armor(Box box,float k){
+        return new Box(DetailArmor.ARMOR,box.x(),box.y()+(HEIGHT-49)*box.zoom()/k,0,0,box.zoom()/k);
+    }
+    static LayoutScreen editor(){
         return Minecraft.getInstance().gui.screen() instanceof LayoutScreen screen&&!screen.draft.menu?screen:null;
     }
     /** The editor draws its own preview of these. */
     public static boolean hidden(Identifier layer){
         hooked=true;
-        return DetailArmor.LAYER.equals(layer)&&editor() instanceof LayoutScreen screen&&screen.draft.detail!=null;
+        String key=DetailArmor.key(layer);
+        return key!=null&&editor() instanceof LayoutScreen screen&&screen.draft.detail.containsKey(key);
     }
-    /** Returns whether a matrix was pushed. */
-    public static boolean push(Identifier root,Identifier layer,GuiGraphicsExtractor g){
-        if(!ROOTS.contains(root)||HyperionClient.hud==null)return false;
+    static boolean owns(Identifier root,Identifier layer){return ROOTS.contains(root)&&(root.equals(layer)||statusBar(layer));}
+    /** For the elements above. Returns whether a matrix was pushed. */
+    static boolean push(Identifier root,GuiGraphicsExtractor g){
+        if(HyperionClient.hud==null)return false;
         var screen=editor();
         var layout=screen==null?HyperionClient.hud.layout:screen.draft;
-        if(!layout.pins.containsKey(KEY)||!root.equals(layer)&&!statusBar(layer))return false;
+        if(!layout.pins.containsKey(KEY))return false;
         if(root.equals(VanillaHudElements.ARMOR_BAR)&&DetailArmor.armorPlaced())return false;
         var mc=Minecraft.getInstance();
         int width=g.guiWidth(),height=g.guiHeight();

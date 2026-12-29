@@ -38,14 +38,14 @@ final class HudLayout {
         }
     }
     /** Elements from outside Hyperion may touch the edge of the screen, as they do by default. */
-    static float edge(String key){return key.equals(HotbarGroup.KEY)||key.equals(DetailArmor.KEY)?0:EDGE;}
+    static float edge(String key){return key.equals(HotbarGroup.KEY)||DetailArmor.KEYS.contains(key)||HudPlaces.external(key)?0:EDGE;}
     private static final List<String> saved=java.util.stream.Stream.concat(keys.stream(),
         java.util.stream.Stream.of(HotbarGroup.KEY)).toList();
     final LinkedHashMap<String,Position> pins=new LinkedHashMap<>();
     final Set<String> hidden=new LinkedHashSet<>();
     final boolean menu;
-    /** Detail Armor Bar's own placement, only while editing. Null when there is nothing to edit. */
-    Object detail;
+    /** Detail Armor Bar's own placements, only while editing. Holds what there is to edit. */
+    final Map<String,Object> detail=new LinkedHashMap<>();
     String picture="";
     private static final int DEFAULT_SHADE=50;
     int shade=DEFAULT_SHADE;
@@ -63,6 +63,15 @@ final class HudLayout {
             if(pos!=null)pins.put(key,pos);
             if(menu&&a.extra("menu.hide."+key,"").equals("true")&&!key.equals("edit"))hidden.add(key);
         }
+        if(!menu)for(String key:external(a)){
+            var pos=Position.parse(a.extra(PLACE+key,""));
+            if(pos!=null)pins.put(key,pos);
+        }
+    }
+    private static final String PLACE="place.";
+    /** Saved places outside the fixed list, including those of mods that are not installed now. */
+    private static List<String> external(Appearance a){
+        return a.extras(PLACE).stream().map(key->key.substring(PLACE.length())).filter(HudPlaces::external).toList();
     }
     static int shade(Appearance a){
         try{return Math.clamp(Integer.parseInt(a.extra("menu.shade",Integer.toString(DEFAULT_SHADE))),0,95);}
@@ -71,14 +80,15 @@ final class HudLayout {
     HudLayout(HudLayout other){menu=other.menu;restore(other);}
     void restore(HudLayout other){
         pins.clear();pins.putAll(other.pins);hidden.clear();hidden.addAll(other.hidden);
-        picture=other.picture;shade=other.shade;detail=other.detail;
+        picture=other.picture;shade=other.shade;
+        detail.clear();detail.putAll(other.detail);
     }
-    boolean same(HudLayout other){return pins.equals(other.pins)&&Objects.equals(detail,other.detail);}
+    boolean same(HudLayout other){return pins.equals(other.pins)&&detail.equals(other.detail);}
     /** Back to the default place and size. */
     void reset(String key){
-        if(key.equals(DetailArmor.KEY)){
-            var standard=DetailArmor.standard();
-            if(standard!=null)detail=standard;
+        if(DetailArmor.KEYS.contains(key)){
+            var standard=DetailArmor.standard(key);
+            if(standard!=null)detail.replace(key,standard);
         }else pins.remove(key);
     }
     List<String> elements(){return menu?HomeMenu.KEYS:saved;}
@@ -87,15 +97,20 @@ final class HudLayout {
             a.extraValue("menu.image",picture.isEmpty()?null:picture);
             a.extraValue("menu.shade",Integer.toString(shade));
         }
-        for(String key:elements()){
+        var all=new LinkedHashSet<>(elements());
+        if(!menu){
+            all.addAll(external(a));
+            for(String key:pins.keySet())if(HudPlaces.external(key))all.add(key);
+        }
+        for(String key:all){
             Position p=pins.get(key);
             a.extraValue((menu?"menu.place.":"place.")+key,p==null?null:p.serialize());
             if(menu)a.extraValue("menu.hide."+key,hidden.contains(key)?"true":null);
         }
     }
-    static int limit(String key){return key.equals(DetailArmor.KEY)?DetailArmor.LIMIT:200;}
+    static int limit(String key){return DetailArmor.KEYS.contains(key)?DetailArmor.LIMIT:200;}
     int percent(String key){
-        if(key.equals(DetailArmor.KEY))return detail==null?100:DetailArmor.percent(detail);
+        if(DetailArmor.KEYS.contains(key))return detail.containsKey(key)?DetailArmor.percent(detail.get(key)):100;
         return pins.containsKey(key)?pins.get(key).size():100;
     }
     static float scale(Minecraft mc){

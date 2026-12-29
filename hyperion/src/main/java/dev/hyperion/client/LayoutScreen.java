@@ -34,7 +34,7 @@ final class LayoutScreen extends ClientScreen {
     private long lastFrame;
     private float statusWidth;
     private Thread importing;
-    private final Object detailBefore;
+    private final Map<String,Object> detailBefore;
     private static final String[] tips={"panel.cancel","layout.undo","layout.reset","layout.snap","layout.shrink","layout.grow","layout.commit"};
 
     LayoutScreen(Screen parent,InfoHud hud){
@@ -44,8 +44,8 @@ final class LayoutScreen extends ClientScreen {
         super(Component.literal(UiLang.tr(menu?"layout.menu":"layout.edit")));
         this.parent=parent;this.hud=hud;
         draft=menu?new HudLayout(hud.settings,true):new HudLayout(hud.layout);
-        if(!menu)draft.detail=DetailArmor.placement();
-        detailBefore=draft.detail;
+        if(!menu)draft.detail.putAll(DetailArmor.placements());
+        detailBefore=Map.copyOf(draft.detail);
     }
     @Override protected void init(){
         k=scale(minecraft);w=width/k;h=height/k;
@@ -147,20 +147,27 @@ final class LayoutScreen extends ClientScreen {
             }
         }finally{c.restore();ModernText.flush();}
     }
-    /** Elements that the game and other mods draw. The hotbar itself is on screen already, below this one. */
+    /** Elements that the game and other mods draw. Those that are on screen show through from below this one. */
     private List<Box> external(Canvas c){
-        var list=new ArrayList<Box>();
+        var list=new ArrayList<Box>(HudPlaces.boxes(draft,k,width,height));
+        for(var box:list){
+            boolean live=minecraft.level!=null&&HudPlaces.live(box.key());
+            if(!live)c.sliced("hudBg",box.x(),box.y(),box.w(),box.h(),9,0x181818,.4f);
+            c.sliced("editFrame",box.x(),box.y(),box.w(),box.h(),11,WHITE,.3f);
+            if(!live)c.centered(title(box.key()),box.centerX(),box.centerY(),15,true,BODY,Math.max(20,box.w()-16));
+        }
         if(HotbarGroup.available(minecraft)){
             var box=HotbarGroup.box(draft,k,width,height);
             if(minecraft.level==null)c.sliced("hudBg",box.x(),box.y(),box.w(),box.h(),9,0x181818,.6f);
             c.sliced("editFrame",box.x(),box.y(),box.w(),box.h(),11,WHITE,.3f);
             if(minecraft.level==null)c.centered(title(box.key()),box.centerX(),box.centerY(),15,true,BODY,box.w()-16);
             list.add(box);
+            if(DetailArmor.automatic(draft.detail.get(DetailArmor.ARMOR)))DetailArmor.draw(c,HotbarGroup.armor(box,k));
         }
-        if(draft.detail!=null){
-            var box=DetailArmor.box(draft.detail,k,width,height);
+        draft.detail.forEach((key,placement)->{
+            var box=DetailArmor.box(key,placement,k,width,height);
             if(box!=null){DetailArmor.draw(c,box);list.add(box);}
-        }
+        });
         return list;
     }
     private void mapFrame(Canvas c,Box map){
@@ -212,7 +219,8 @@ final class LayoutScreen extends ClientScreen {
     }
     private String title(String key){
         if(draft.menu)return HomeMenu.label(key);
-        if(key.equals(HotbarGroup.KEY)||key.equals(DetailArmor.KEY))return UiLang.tr("layout."+key);
+        if(key.equals(HotbarGroup.KEY)||DetailArmor.KEYS.contains(key))return UiLang.tr("layout."+key);
+        if(HudPlaces.external(key))return HudPlaces.title(key);
         for(var t:HudSettings.items)if(t.key().equals(key))return t.name();
         return Tools.find(key).name();
     }
@@ -237,7 +245,8 @@ final class LayoutScreen extends ClientScreen {
         pin(resized,left,top,next);
     }
     private void pin(Box b,float left,float top,int percent){
-        if(b.key().equals(DetailArmor.KEY))draft.detail=DetailArmor.move(draft.detail,left,top,k,width,height,percent);
+        if(DetailArmor.KEYS.contains(b.key()))
+            draft.detail.computeIfPresent(b.key(),(key,at)->DetailArmor.move(key,at,left,top,k,width,height,percent));
         else draft.pins.put(b.key(),b.move(left,top,w,h,percent));
     }
     /** Keep the toolbar off the element being edited. */
@@ -249,8 +258,8 @@ final class LayoutScreen extends ClientScreen {
     }
     private void select(Box b){
         selected=b==null?null:b.key();
-        // By default the hotbar sits right under the toolbar.
-        if(b!=null&&b.key().equals(HotbarGroup.KEY))dodge(b,b.x(),b.y());
+        // By default the hotbar and what is around it sit right under the toolbar.
+        if(b!=null&&edge(b.key())==0)dodge(b,b.x(),b.y());
     }
     private void move(float x,float y,boolean magnetic){
         Box b=find(selected);if(b==null)return;
@@ -307,7 +316,7 @@ final class LayoutScreen extends ClientScreen {
             if(button((float)e.x()/k,(float)e.y()/k)==i&&!disabled(i))switch(i){
                 case 0->onClose();
                 case 1->undo();
-                case 2->{remember();draft.pins.clear();draft.reset(DetailArmor.KEY);draft.hidden.clear();selected=null;topDock=false;}
+                case 2->{remember();draft.pins.clear();DetailArmor.KEYS.forEach(draft::reset);draft.hidden.clear();selected=null;topDock=false;}
                 case 3->snap=!snap;
                 case 4,5->resize(find(selected),i==4?-5:5);
                 case 6->save();
@@ -335,8 +344,9 @@ final class LayoutScreen extends ClientScreen {
         if(dragging)return true;
         if(code==KEY_RETURN||code==KEY_NUMPADENTER){save();return true;}
         if(code==KEY_TAB&&!boxes.isEmpty()){
-            var list=java.util.stream.Stream.concat(draft.elements().stream(),java.util.stream.Stream.of(DetailArmor.KEY))
-                .filter(t->find(t)!=null).toList();
+            var order=new LinkedHashSet<>(draft.elements());
+            for(var box:boxes)order.add(box.key());
+            var list=order.stream().filter(t->find(t)!=null).toList();
             int n=list.indexOf(selected==null?"":selected);
             select(find(list.get(Math.floorMod(n+(e.hasShiftDown()?-1:1),list.size()))));
         }
@@ -348,7 +358,7 @@ final class LayoutScreen extends ClientScreen {
             if(dx!=0||dy!=0){
                 remember();float step=e.hasShiftDown()?10:1;
                 // The mod stores whole GUI pixels, which can be wider than one of our units.
-                if(selected.equals(DetailArmor.KEY))step=Math.max(step,1/k);
+                if(DetailArmor.KEYS.contains(selected))step=Math.max(step,1/k);
                 move(b.x()+dx*step,b.y()+dy*step,false);
             }
         }
@@ -364,8 +374,8 @@ final class LayoutScreen extends ClientScreen {
             hud.settings.save();
             if(!draft.menu){
                 hud.layout=new HudLayout(draft);
-                hud.layout.detail=null;
-                if(!Objects.equals(draft.detail,detailBefore)&&!DetailArmor.save(draft.detail)){saveError=true;return;}
+                hud.layout.detail.clear();
+                if(!draft.detail.equals(detailBefore)&&!DetailArmor.save(draft.detail)){saveError=true;return;}
             }
             onClose();
         }catch(IOException|SecurityException ex){
