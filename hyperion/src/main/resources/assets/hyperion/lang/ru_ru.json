@@ -330,6 +330,8 @@
   "hyperion.option.no_view_bob.hint": "Стабилизирует камеру при ходьбе и беге",
   "hyperion.option.no_damage_tilt": "Без наклона",
   "hyperion.option.no_damage_tilt.hint": "Убирает наклон камеры при получении урона",
+  "hyperion.option.no_pumpkin": "Без маски тыквы",
+  "hyperion.option.no_pumpkin.hint": "Не закрывает обзор, когда на голове вырезанная тыква",
   "hyperion.panel.gamma_vanilla": "Яркость игры %s%%",
   "hyperion.group.main": "Главные",
   "hyperion.group.more": "Ещё",

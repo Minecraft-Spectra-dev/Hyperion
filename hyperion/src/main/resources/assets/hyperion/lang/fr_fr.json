@@ -330,6 +330,8 @@
   "hyperion.option.no_view_bob.hint": "Stabilise la caméra en marchant ou en courant",
   "hyperion.option.no_damage_tilt": "Sans inclinaison",
   "hyperion.option.no_damage_tilt.hint": "Garde la vue horizontale en cas de dégâts",
+  "hyperion.option.no_pumpkin": "Sans filtre citrouille",
+  "hyperion.option.no_pumpkin.hint": "Garde la vue dégagée avec une citrouille sculptée sur la tête",
   "hyperion.panel.gamma_vanilla": "Luminosité du jeu %s %%",
   "hyperion.group.main": "Courants",
   "hyperion.group.more": "Autres",

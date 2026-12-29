@@ -824,6 +824,8 @@
   "hyperion.option.no_view_bob.hint": "行走和奔跑时保持镜头平稳",
   "hyperion.option.no_damage_tilt": "关闭受伤抖动",
   "hyperion.option.no_damage_tilt.hint": "受到伤害时画面不再抖动",
+  "hyperion.option.no_pumpkin": "忽略南瓜头叠加层",
+  "hyperion.option.no_pumpkin.hint": "戴着雕刻南瓜时不再遮挡视野",
   "hyperion.panel.gamma_vanilla": "原版亮度 %s%%",
   "hyperion.group.main": "常用",
   "hyperion.group.more": "更多",

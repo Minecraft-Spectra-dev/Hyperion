@@ -31,7 +31,7 @@ public final class PanelScreen extends PanelPage {
             new Section("group.style","hud_scale","hud_opacity","hud_right","jade_style","frame_edit","jade_edit")),
         SURVIVAL,List.of(new Section("group.gear","durability","vitals","gear_warn","gear_limit","slot_numbers","unbreaking_factor"),
             new Section("group.effects","effects","detailed","effect_warn","effect_limit")),
-        ASSIST,List.of(new Section("group.visual","gamma_override","gamma_percent","steady_light","steady_vision","no_view_bob","no_damage_tilt"),
+        ASSIST,List.of(new Section("group.visual","gamma_override","gamma_percent","steady_light","steady_vision","no_view_bob","no_damage_tilt","no_pumpkin"),
             new Section("group.explore","health_warn","health_limit","air_warn","food_warn","portal_coords","assist_zoom"),
             new Section("group.items","mining_guard","mining_limit","drop_confirm","single_place","held_count","free_slots")),
         APPEARANCE,List.of(new Section("group.panel","glass","accent","transparency","dimming","blur","motion"),

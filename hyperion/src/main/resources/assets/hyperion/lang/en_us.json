@@ -330,6 +330,8 @@
   "hyperion.option.no_view_bob.hint": "Keep the camera steady while walking or running",
   "hyperion.option.no_damage_tilt": "No damage tilt",
   "hyperion.option.no_damage_tilt.hint": "Keep the view level when taking damage",
+  "hyperion.option.no_pumpkin": "No pumpkin overlay",
+  "hyperion.option.no_pumpkin.hint": "Keep the view clear while wearing a carved pumpkin",
   "hyperion.panel.gamma_vanilla": "Minecraft brightness %s%%",
   "hyperion.group.main": "Main",
   "hyperion.group.more": "More",
