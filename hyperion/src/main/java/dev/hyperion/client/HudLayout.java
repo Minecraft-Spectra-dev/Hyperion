@@ -33,12 +33,19 @@ final class HudLayout {
             return mx>=x-2&&mx<=right()+2&&my>=y-2&&my<=bottom()+2;
         }
         Position move(float left,float top,float width,float height,int percent){
-            return new Position((left-EDGE)/Math.max(1,width-2*EDGE-w),(top-EDGE)/Math.max(1,height-2*EDGE-h),percent);
+            float edge=edge(key);
+            return new Position((left-edge)/Math.max(1,width-2*edge-w),(top-edge)/Math.max(1,height-2*edge-h),percent);
         }
     }
+    /** Elements from outside Hyperion may touch the edge of the screen, as they do by default. */
+    static float edge(String key){return key.equals(HotbarGroup.KEY)||key.equals(DetailArmor.KEY)?0:EDGE;}
+    private static final List<String> saved=java.util.stream.Stream.concat(keys.stream(),
+        java.util.stream.Stream.of(HotbarGroup.KEY)).toList();
     final LinkedHashMap<String,Position> pins=new LinkedHashMap<>();
     final Set<String> hidden=new LinkedHashSet<>();
     final boolean menu;
+    /** Detail Armor Bar's own placement, only while editing. Null when there is nothing to edit. */
+    Object detail;
     String picture="";
     private static final int DEFAULT_SHADE=50;
     int shade=DEFAULT_SHADE;
@@ -64,9 +71,17 @@ final class HudLayout {
     HudLayout(HudLayout other){menu=other.menu;restore(other);}
     void restore(HudLayout other){
         pins.clear();pins.putAll(other.pins);hidden.clear();hidden.addAll(other.hidden);
-        picture=other.picture;shade=other.shade;
+        picture=other.picture;shade=other.shade;detail=other.detail;
     }
-    List<String> elements(){return menu?HomeMenu.KEYS:keys;}
+    boolean same(HudLayout other){return pins.equals(other.pins)&&Objects.equals(detail,other.detail);}
+    /** Back to the default place and size. */
+    void reset(String key){
+        if(key.equals(DetailArmor.KEY)){
+            var standard=DetailArmor.standard();
+            if(standard!=null)detail=standard;
+        }else pins.remove(key);
+    }
+    List<String> elements(){return menu?HomeMenu.KEYS:saved;}
     void save(Appearance a){
         if(menu){
             a.extraValue("menu.image",picture.isEmpty()?null:picture);
@@ -78,19 +93,24 @@ final class HudLayout {
             if(menu)a.extraValue("menu.hide."+key,hidden.contains(key)?"true":null);
         }
     }
-    int percent(String key){return pins.containsKey(key)?pins.get(key).size():100;}
+    static int limit(String key){return key.equals(DetailArmor.KEY)?DetailArmor.LIMIT:200;}
+    int percent(String key){
+        if(key.equals(DetailArmor.KEY))return detail==null?100:DetailArmor.percent(detail);
+        return pins.containsKey(key)?pins.get(key).size():100;
+    }
     static float scale(Minecraft mc){
         var win=mc.getWindow();
         return Math.clamp(Math.min(win.getHeight()/900f,win.getWidth()/1060f),.60f,3.5f)/win.getGuiScale();
     }
     Box place(String key,float w,float h,float base,float screenW,float screenH,float left,float top){
         Position pin=pins.get(key);
-        float k=Math.min(base*percent(key)*.01f,Math.min((screenW-EDGE*2)/w,(screenH-EDGE*2)/h));
+        float edge=edge(key);
+        float k=Math.min(base*percent(key)*.01f,Math.min((screenW-edge*2)/w,(screenH-edge*2)/h));
         w*=k;h*=k;
-        float tx=Math.max(0,screenW-2*EDGE-w);
-        float ty=Math.max(0,screenH-2*EDGE-h);
-        float x=pin==null?Math.clamp(left,EDGE,tx+EDGE):EDGE+pin.x*tx;
-        float y=pin==null?Math.clamp(top,EDGE,ty+EDGE):EDGE+pin.y*ty;
+        float tx=Math.max(0,screenW-2*edge-w);
+        float ty=Math.max(0,screenH-2*edge-h);
+        float x=pin==null?Math.clamp(left,edge,tx+edge):edge+pin.x*tx;
+        float y=pin==null?Math.clamp(top,edge,ty+edge):edge+pin.y*ty;
         return new Box(key,x,y,w,h,k);
     }
 }

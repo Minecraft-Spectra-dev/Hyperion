@@ -490,6 +490,8 @@
   "hyperion.detail.margin": "Screen margin",
   "hyperion.detail.flow": "Animated border gradient",
   "hyperion.detail.period": "Loop duration",
+  "hyperion.layout.hotbar": "Hotbar and status",
+  "hyperion.layout.detail_durability": "Detail Armor Bar durability",
   "hyperion.layout.edit": "Edit layout",
   "hyperion.layout.menu": "Edit menu",
   "hyperion.option.tip_edit": "Tooltips",

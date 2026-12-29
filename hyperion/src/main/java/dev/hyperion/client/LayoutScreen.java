@@ -34,6 +34,7 @@ final class LayoutScreen extends ClientScreen {
     private long lastFrame;
     private float statusWidth;
     private Thread importing;
+    private final Object detailBefore;
     private static final String[] tips={"panel.cancel","layout.undo","layout.reset","layout.snap","layout.shrink","layout.grow","layout.commit"};
 
     LayoutScreen(Screen parent,InfoHud hud){
@@ -43,6 +44,8 @@ final class LayoutScreen extends ClientScreen {
         super(Component.literal(UiLang.tr(menu?"layout.menu":"layout.edit")));
         this.parent=parent;this.hud=hud;
         draft=menu?new HudLayout(hud.settings,true):new HudLayout(hud.layout);
+        if(!menu)draft.detail=DetailArmor.placement();
+        detailBefore=draft.detail;
     }
     @Override protected void init(){
         k=scale(minecraft);w=width/k;h=height/k;
@@ -69,7 +72,7 @@ final class LayoutScreen extends ClientScreen {
         if(i==6&&importing!=null)return true;
         if(i==1)return undo.isEmpty();
         if(i==4||i==5)return selected==null||find(selected)==null||
-            (i==4?draft.percent(selected)<=50:draft.percent(selected)>=200);
+            (i==4?draft.percent(selected)<=50:draft.percent(selected)>=limit(selected));
         return false;
     }
     private int button(float x,float y){
@@ -106,7 +109,11 @@ final class LayoutScreen extends ClientScreen {
             if(map!=null)mapFrame(c,map);
             if(guideX>=0)c.line(guideX,0,1.2f,h,accent,.92f);
             if(guideY>=0)c.line(0,guideY,w,1.2f,accent,.92f);
-            if(!draft.menu)boxes=hud.paint(minecraft,c,w,h,draft,true,selected);
+            if(!draft.menu){
+                var list=external(c);
+                list.addAll(hud.paint(minecraft,c,w,h,draft,true,selected));
+                boxes=list;
+            }
             if(selected!=null&&find(selected)==null)selected=null;
             var hover=dragging||overDock(x,y)||pressed>=0?null:hit(x,y);
             for(var box:boxes){
@@ -139,6 +146,22 @@ final class LayoutScreen extends ClientScreen {
                 }
             }
         }finally{c.restore();ModernText.flush();}
+    }
+    /** Elements that the game and other mods draw. The hotbar itself is on screen already, below this one. */
+    private List<Box> external(Canvas c){
+        var list=new ArrayList<Box>();
+        if(HotbarGroup.available(minecraft)){
+            var box=HotbarGroup.box(draft,k,width,height);
+            if(minecraft.level==null)c.sliced("hudBg",box.x(),box.y(),box.w(),box.h(),9,0x181818,.6f);
+            c.sliced("editFrame",box.x(),box.y(),box.w(),box.h(),11,WHITE,.3f);
+            if(minecraft.level==null)c.centered(title(box.key()),box.centerX(),box.centerY(),15,true,BODY,box.w()-16);
+            list.add(box);
+        }
+        if(draft.detail!=null){
+            var box=DetailArmor.box(draft.detail,k,width,height);
+            if(box!=null){DetailArmor.draw(c,box);list.add(box);}
+        }
+        return list;
     }
     private void mapFrame(Canvas c,Box map){
         float x=Math.max(6,map.x()+4),y=Math.max(6,map.y()+4);
@@ -189,6 +212,7 @@ final class LayoutScreen extends ClientScreen {
     }
     private String title(String key){
         if(draft.menu)return HomeMenu.label(key);
+        if(key.equals(HotbarGroup.KEY)||key.equals(DetailArmor.KEY))return UiLang.tr("layout."+key);
         for(var t:HudSettings.items)if(t.key().equals(key))return t.name();
         return Tools.find(key).name();
     }
@@ -204,25 +228,41 @@ final class LayoutScreen extends ClientScreen {
     }
     private void resize(Box b,int amount){
         if(b==null)return;
-        int old=draft.percent(b.key()),next=Math.clamp(old+amount,50,200);
+        int old=draft.percent(b.key()),next=Math.clamp(old+amount,50,limit(b.key()));
         if(next==old)return;
         remember();
         float bw=b.w()*next/old,bh=b.h()*next/old;
         var resized=new Box(b.key(),0,0,bw,bh,0);
         float left=b.centerX()-bw/2,top=b.centerY()-bh/2;
-        draft.pins.put(b.key(),resized.move(left,top,w,h,next));
+        pin(resized,left,top,next);
+    }
+    private void pin(Box b,float left,float top,int percent){
+        if(b.key().equals(DetailArmor.KEY))draft.detail=DetailArmor.move(draft.detail,left,top,k,width,height,percent);
+        else draft.pins.put(b.key(),b.move(left,top,w,h,percent));
+    }
+    /** Keep the toolbar off the element being edited. */
+    private void dodge(Box b,float x,float y){
+        if(x+b.w()>left()-12&&x<left()+490){
+            if(y+b.h()>h-194)topDock=true;
+            else if(y<175)topDock=false;
+        }
+    }
+    private void select(Box b){
+        selected=b==null?null:b.key();
+        // By default the hotbar sits right under the toolbar.
+        if(b!=null&&b.key().equals(HotbarGroup.KEY))dodge(b,b.x(),b.y());
     }
     private void move(float x,float y,boolean magnetic){
         Box b=find(selected);if(b==null)return;
         guideX=guideY=-1;
         if(magnetic){
             float thresholdX=7,thresholdY=7;
-            float xx=x,yy=y;
+            float xx=x,yy=y,edge=edge(b.key());
             for(int n=-1;n<boxes.size();n++){
                 Box other=n<0?null:boxes.get(n);
                 if(other==b)continue;
-                float[] xs=n<0?new float[]{EDGE,w/2,w-EDGE}:new float[]{other.x(),other.centerX(),other.right()};
-                float[] ys=n<0?new float[]{EDGE,h/2,h-EDGE}:new float[]{other.y(),other.centerY(),other.bottom()};
+                float[] xs=n<0?new float[]{edge,w/2,w-edge}:new float[]{other.x(),other.centerX(),other.right()};
+                float[] ys=n<0?new float[]{edge,h/2,h-edge}:new float[]{other.y(),other.centerY(),other.bottom()};
                 for(int i=0;i<3;i++){
                     float dx=xs[i]-b.w()*i/2-x,dy=ys[i]-b.h()*i/2-y;
                     if(Math.abs(dx)<thresholdX){thresholdX=Math.abs(dx);xx=x+dx;guideX=xs[i];}
@@ -231,11 +271,8 @@ final class LayoutScreen extends ClientScreen {
             }
             x=xx;y=yy;
         }
-        draft.pins.put(selected,b.move(x,y,w,h,draft.percent(selected)));
-        if(x+b.w()>left()-12&&x<left()+490){
-            if(y+b.h()>h-194)topDock=true;
-            else if(y<175)topDock=false;
-        }
+        pin(b,x,y,draft.percent(selected));
+        dodge(b,x,y);
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
         float x=(float)e.x()/k,y=(float)e.y()/k;
@@ -249,9 +286,9 @@ final class LayoutScreen extends ClientScreen {
             return true;
         }
         var b=hit(x,y);
-        selected=b==null?null:b.key();
+        select(b);
         if(b!=null){
-            if(e.button()==MOUSE_BUTTON_RIGHT){remember();draft.pins.remove(selected);}
+            if(e.button()==MOUSE_BUTTON_RIGHT){remember();draft.reset(selected);}
             else if(e.button()==MOUSE_BUTTON_LEFT){
                 remember();dragging=true;
                 offsetX=x-b.x();offsetY=y-b.y();
@@ -270,7 +307,7 @@ final class LayoutScreen extends ClientScreen {
             if(button((float)e.x()/k,(float)e.y()/k)==i&&!disabled(i))switch(i){
                 case 0->onClose();
                 case 1->undo();
-                case 2->{remember();draft.pins.clear();draft.hidden.clear();selected=null;topDock=false;}
+                case 2->{remember();draft.pins.clear();draft.reset(DetailArmor.KEY);draft.hidden.clear();selected=null;topDock=false;}
                 case 3->snap=!snap;
                 case 4,5->resize(find(selected),i==4?-5:5);
                 case 6->save();
@@ -278,7 +315,7 @@ final class LayoutScreen extends ClientScreen {
             return true;
         }
         if(dragging&&e.button()==MOUSE_BUTTON_LEFT){
-            if(!undo.isEmpty()&&undo.getLast().pins.equals(draft.pins))undo.removeLast();
+            if(!undo.isEmpty()&&undo.getLast().same(draft))undo.removeLast();
             dragging=false;guideX=guideY=-1;
         }
         return true;
@@ -298,17 +335,20 @@ final class LayoutScreen extends ClientScreen {
         if(dragging)return true;
         if(code==KEY_RETURN||code==KEY_NUMPADENTER){save();return true;}
         if(code==KEY_TAB&&!boxes.isEmpty()){
-            var list=draft.elements().stream().filter(t->find(t)!=null).toList();
+            var list=java.util.stream.Stream.concat(draft.elements().stream(),java.util.stream.Stream.of(DetailArmor.KEY))
+                .filter(t->find(t)!=null).toList();
             int n=list.indexOf(selected==null?"":selected);
-            selected=list.get(Math.floorMod(n+(e.hasShiftDown()?-1:1),list.size()));
+            select(find(list.get(Math.floorMod(n+(e.hasShiftDown()?-1:1),list.size()))));
         }
         if(selected!=null){
             var b=find(selected);if(b==null)return true;
-            if(code==KEY_BACKSPACE){remember();draft.pins.remove(selected);}
+            if(code==KEY_BACKSPACE){remember();draft.reset(selected);}
             if(code==KEY_DELETE&&draft.menu)menuAction(0);
             float dx=code==KEY_LEFT?-1:code==KEY_RIGHT?1:0,dy=code==KEY_UP?-1:code==KEY_DOWN?1:0;
             if(dx!=0||dy!=0){
-                remember();int step=e.hasShiftDown()?10:1;
+                remember();float step=e.hasShiftDown()?10:1;
+                // The mod stores whole GUI pixels, which can be wider than one of our units.
+                if(selected.equals(DetailArmor.KEY))step=Math.max(step,1/k);
                 move(b.x()+dx*step,b.y()+dy*step,false);
             }
         }
@@ -322,7 +362,11 @@ final class LayoutScreen extends ClientScreen {
         if(draft.menu)hud.settings.set("custom_home",true);
         try{
             hud.settings.save();
-            if(!draft.menu)hud.layout=new HudLayout(draft);
+            if(!draft.menu){
+                hud.layout=new HudLayout(draft);
+                hud.layout.detail=null;
+                if(!Objects.equals(draft.detail,detailBefore)&&!DetailArmor.save(draft.detail)){saveError=true;return;}
+            }
             onClose();
         }catch(IOException|SecurityException ex){
             original.save(hud.settings);hud.settings.set("custom_home",enabled);

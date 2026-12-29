@@ -490,6 +490,8 @@
   "hyperion.detail.margin": "Отступ от края экрана",
   "hyperion.detail.flow": "Анимация градиента рамки",
   "hyperion.detail.period": "Длительность цикла",
+  "hyperion.layout.hotbar": "Панель быстрого доступа",
+  "hyperion.layout.detail_durability": "Прочность Detail Armor Bar",
   "hyperion.layout.edit": "Макет",
   "hyperion.layout.menu": "Меню",
   "hyperion.option.tip_edit": "Подсказки",

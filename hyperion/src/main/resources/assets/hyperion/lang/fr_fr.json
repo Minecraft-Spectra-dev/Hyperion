@@ -490,6 +490,8 @@
   "hyperion.detail.margin": "Marge de l’écran",
   "hyperion.detail.flow": "Dégradé animé du contour",
   "hyperion.detail.period": "Durée du cycle",
+  "hyperion.layout.hotbar": "Barre d’action et état",
+  "hyperion.layout.detail_durability": "Durabilité Detail Armor Bar",
   "hyperion.layout.edit": "Disposition",
   "hyperion.layout.menu": "Accueil",
   "hyperion.option.tip_edit": "Infobulles",

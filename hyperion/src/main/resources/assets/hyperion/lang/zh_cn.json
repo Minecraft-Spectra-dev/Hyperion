@@ -984,6 +984,8 @@
   "hyperion.detail.margin": "屏幕边距",
   "hyperion.detail.flow": "外轮廓渐变动画",
   "hyperion.detail.period": "渐变周期",
+  "hyperion.layout.hotbar": "快捷栏与状态",
+  "hyperion.layout.detail_durability": "Detail Armor Bar 耐久",
   "hyperion.layout.edit": "编辑布局",
   "hyperion.layout.menu": "编辑主页",
   "hyperion.option.tip_edit": "工具提示",
