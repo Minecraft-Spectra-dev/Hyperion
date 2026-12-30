@@ -45,7 +45,12 @@ function Get-HyperionGame {
     if ($loaderLib.Count -ne 1) { throw 'Expected one Fabric Loader library in the instance manifest.' }
     $api=@(Get-ChildItem -LiteralPath "$folder/mods" -File -Filter 'fabric-api-*.jar' |
         Where-Object { $_.Name -match '^fabric-api-\d.*\+26\.\d+(\.\d+)?\.jar$' })
-    if ($api.Count -ne 1 -or !$api[0].Name.EndsWith("+$version.jar")) { throw "Expected one fabric-api-<version>+$version.jar in the instance mods directory." }
+    $apiMatchesGame = $false
+    if ($api.Count -eq 1) {
+        $apiMatchesGame = $api[0].Name.EndsWith("+$version.jar") -or
+            ($version -eq '26.4' -and $api[0].Name -match '\+26\.4\.\d+\.jar$')
+    }
+    if ($api.Count -ne 1 -or !$apiMatchesGame) { throw "Expected one Fabric API jar compatible with Minecraft $version in the instance mods directory." }
     [pscustomobject]@{
         Version=$version; LoaderVersion=$loaderLib[0].Split(':')[2]; Jar=$jar
         Meta=$meta; Loader=$loader; Api=$api[0].FullName; Root=(Split-Path $versions)
