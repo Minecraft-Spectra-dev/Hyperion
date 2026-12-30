@@ -26,7 +26,10 @@ public final class HyperionClient implements ClientModInitializer {
     static boolean shotOnly(){return privateMode()&&preferences.enabled("privacy_shot");}
     public static boolean hiding(){return privateMode()&&(!shotOnly()||ShotPrivacy.shooting());}
     /** Other mods leave room for the game's effect icons whenever the player has effects, shown or not. */
-    public static boolean noEffectIcons(){return hud!=null&&!hud.vanillaEffects(Minecraft.getInstance());}
+    /** Whether the top right corner is free of effect icons. */
+    public static boolean noEffectIcons(){
+        return hud!=null&&(!hud.vanillaEffects(Minecraft.getInstance())||hud.layout.pins.containsKey(HudPlaces.EFFECTS));
+    }
     static Appearance preferences;
     private static final SystemToast.SystemToastId DEBUG_HIDDEN=new SystemToast.SystemToastId();
     @Override public void onInitializeClient(){

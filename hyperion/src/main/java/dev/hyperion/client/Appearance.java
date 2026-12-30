@@ -177,6 +177,9 @@ final class Appearance {
         "map_cardinals","map_shade","crosshair","aim_color","aim_size","aim_gap","aim_width",
         "aim_dynamic","aim_dot","aim_outline","place.minimap");
     String extra(String key,String fallback){return properties.getProperty(key,fallback);}
+    List<String> extras(String prefix){
+        return properties.stringPropertyNames().stream().filter(key->key.startsWith(prefix)).sorted().toList();
+    }
     void extraValue(String key,String value){
         if(!Objects.equals(properties.getProperty(key),value)){
             if(value==null)properties.remove(key);else properties.setProperty(key,value);

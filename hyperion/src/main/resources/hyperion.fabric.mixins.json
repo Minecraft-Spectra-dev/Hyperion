@@ -2,6 +2,6 @@
   "required": false,
   "package": "dev.hyperion.client.mixin.fabric",
   "compatibilityLevel": "JAVA_25",
-  "client": ["ShotElementMixin"],
+  "client": ["ShotElementMixin","HudElementMixin","HudMeasureMixin"],
   "injectors": { "defaultRequire": 0 }
 }

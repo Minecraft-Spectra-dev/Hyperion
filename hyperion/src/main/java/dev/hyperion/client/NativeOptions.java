@@ -15,17 +15,18 @@ final class NativeOptions extends OptionsScreen {
         this.panel=panel;this.relay=relay;
     }
     static void open(PanelScreen panel){Minecraft.getInstance().gui.setScreen(new NativeOptions(panel,false));}
-    /** A page opened through a relay goes back to the panel, never to the relay itself. */
+    /** A page opened through a relay goes back to the panel, or to the game from the wheel, never to the relay itself. */
     Screen target(){return relay?panel:this;}
     /**
      * Press an options button without showing the options screen. Mods such as Sodium replace
-     * what the button opens, so this needs no knowledge of any of them.
+     * what the button opens, so this needs no knowledge of any of them. There is no panel on the wheel.
      */
     static boolean press(PanelScreen panel,String label){
         var mc=Minecraft.getInstance();
         try{
             var relay=new NativeOptions(panel,true);
-            relay.init(panel.width,panel.height);
+            var win=mc.getWindow();
+            relay.init(win.getGuiScaledWidth(),win.getGuiScaledHeight());
             String text=Component.translatable(label).getString();
             for(var child:relay.children())if(child instanceof Button button&&button.active
                     &&button.getMessage().getString().equals(text)){

@@ -5,6 +5,7 @@
   "client": [
     "AssistCameraMixin",
     "AssistOptionsMixin",
+    "AssistOverlayMixin",
     "AssistLightmapMixin",
     "AssistZoomMixin",
     "AssistMouseMixin",

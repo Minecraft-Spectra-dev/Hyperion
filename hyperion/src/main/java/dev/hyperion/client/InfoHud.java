@@ -47,7 +47,7 @@ final class InfoHud {
         });
         HudHooks.filter(VanillaHudElements.MOB_EFFECTS,()->{
             Minecraft mc=Minecraft.getInstance();
-            return vanillaEffects(mc)&&!(mc.gui.screen() instanceof LayoutScreen);
+            return vanillaEffects(mc);
         });
         for(var id:List.of(VanillaHudElements.SCOREBOARD,VanillaHudElements.CHAT,VanillaHudElements.PLAYER_LIST,
                 VanillaHudElements.BOSS_BAR,VanillaHudElements.OVERLAY_MESSAGE,VanillaHudElements.TITLE_AND_SUBTITLE))
@@ -236,7 +236,7 @@ final class InfoHud {
     }
     private record Block(Box box,List<Row> rows,boolean right){}
     private static void clearPinned(List<Block> blocks,HudLayout current,float width,float height){
-        Box map=XaeroHud.bounds(width,height);
+        Box map=XaeroHud.bounds(width,height,current);
         if(current.pins.isEmpty()&&map==null)return;
         var fixed=new ArrayList<Box>();
         if(map!=null)fixed.add(map);
@@ -289,9 +289,9 @@ final class InfoHud {
         boolean right=settings.enabled("hud_right");
         var blocks=new ArrayList<Block>();
         float global=settings.percent("hud_scale")*.01f;
-        float stack=EDGE,alerts=Math.max(EDGE,bossBars(mc)/scale(mc));
+        float stack=EDGE,alerts=current.pins.containsKey(HudPlaces.BOSS_BAR)?EDGE:Math.max(EDGE,bossBars(mc)/scale(mc));
         float reserve=0;
-        if(settings.enabled("effects")&&!settings.enabled("detailed")&&!effects.isEmpty())
+        if(settings.enabled("effects")&&!settings.enabled("detailed")&&!effects.isEmpty()&&!current.pins.containsKey(HudPlaces.EFFECTS))
             reserve=(effects.stream().anyMatch(e->!e.getEffect().value().isBeneficial())?52:27)/scale(mc);
         if(right)stack+=reserve;
         for(String key:keys){

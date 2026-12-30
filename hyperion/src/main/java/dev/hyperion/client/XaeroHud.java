@@ -43,9 +43,20 @@ public final class XaeroHud {
     static Box bounds(float w,float h){
         if(size<=0||width<=0||height<=0||HyperionClient.hiding())return null;
         float sx=w/width,sy=h/height;
+        return labelled(x,y,size,sx,sy);
+    }
+    /** The same for the place that is being edited. */
+    static Box bounds(float w,float h,HudLayout layout){
+        if(!(layout.foreign.get(XaeroMap.KEY) instanceof XaeroMap.Place place))return bounds(w,h);
+        var win=Minecraft.getInstance().getWindow();
+        int width=win.getGuiScaledWidth(),height=win.getGuiScaledHeight();
+        var box=XaeroMap.box(place,1,width,height);
+        return box==null?bounds(w,h):labelled(box.x(),box.y(),box.w(),w/width,h/height);
+    }
+    private static Box labelled(float x,float y,float size,float sx,float sy){
         float extra=Math.min(height,lines*lineHeight);
-        float top=y+size*.5f>=height*.5f?y-extra:y;
-        return new Box("xaerominimap",x*sx-4,top*sy-4,size*sx+8,(size+extra)*sy+8,1);
+        float top=y+size*.5f>=.5f*Minecraft.getInstance().getWindow().getGuiScaledHeight()?y-extra:y;
+        return new Box(XaeroMap.KEY,x*sx-4,top*sy-4,size*sx+8,(size+extra)*sy+8,1);
     }
     static boolean coversHud(Screen screen){
         if(screen==null)return false;

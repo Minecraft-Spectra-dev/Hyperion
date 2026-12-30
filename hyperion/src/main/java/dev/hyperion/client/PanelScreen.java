@@ -31,7 +31,7 @@ public final class PanelScreen extends PanelPage {
             new Section("group.style","hud_scale","hud_opacity","hud_right","jade_style","frame_edit","jade_edit")),
         SURVIVAL,List.of(new Section("group.gear","durability","vitals","gear_warn","gear_limit","slot_numbers","unbreaking_factor"),
             new Section("group.effects","effects","detailed","effect_warn","effect_limit")),
-        ASSIST,List.of(new Section("group.visual","gamma_override","gamma_percent","steady_light","steady_vision","no_view_bob","no_damage_tilt"),
+        ASSIST,List.of(new Section("group.visual","gamma_override","gamma_percent","steady_light","steady_vision","no_view_bob","no_damage_tilt","no_pumpkin"),
             new Section("group.explore","health_warn","health_limit","air_warn","food_warn","portal_coords","assist_zoom"),
             new Section("group.items","mining_guard","mining_limit","drop_confirm","single_place","held_count","free_slots")),
         APPEARANCE,List.of(new Section("group.panel","glass","accent","transparency","dimming","blur","motion"),
@@ -39,16 +39,24 @@ public final class PanelScreen extends PanelPage {
             new Section("group.layout","custom_home","home_edit","bedrock","smooth_scroll","title_music")),
         KEYS,List.of(new Section("group.all"),new Section("group.conflict"),new Section("group.unbound")));
     private final int[] activeSection=new int[tabs.length];
-    private List<Section> sections(){return sections.getOrDefault(tab,List.of());}
+    /** Mods without an entry of their own are listed apart, unless there is nothing to keep them apart from. */
+    private static final List<Section> modSections=List.of(new Section("group.main"),new Section("group.more"));
+    private boolean splitMods;
+    private List<Section> sections(){return sections(tab);}
+    private List<Section> sections(int group){
+        return group==MODS&&splitMods?modSections:sections.getOrDefault(group,List.of());
+    }
     private int sectionOf(Item t){
+        if(t.group==MODS)return splitMods&&Catalog.config(t)?1:0;
         var groups=sections.getOrDefault(t.group,List.of());
         for(int i=0;i<groups.size();i++)if(groups.get(i).keys.contains(t.key))return i;
         return 0;
     }
     private String location(Item t){
         if(t.group==HOME)return UiLang.tr("nav.hud");
-        if(!sections.containsKey(t.group))return tabTitle(t.group);
-        return tabTitle(t.group)+"  /  "+UiLang.tr(sections.get(t.group).get(sectionOf(t)).name);
+        var groups=sections(t.group);
+        if(groups.isEmpty())return tabTitle(t.group);
+        return tabTitle(t.group)+"  /  "+UiLang.tr(groups.get(sectionOf(t)).name);
     }
     List<Item> favoriteItems(){
         var list=new ArrayList<Item>();
@@ -58,7 +66,8 @@ public final class PanelScreen extends PanelPage {
         return list;
     }
     private boolean preference(Item t){return !catalog.entries.containsKey(t);}
-    private boolean canStar(Item t){return preference(t)||t.shortcut();}
+    boolean shortcut(Item t){return catalog.shortcuts.contains(t);}
+    private boolean canStar(Item t){return preference(t)||shortcut(t);}
     private void star(Item t){
         if(!canStar(t))return;
         boolean add=appearance.toggleFavorite(t.key);
@@ -77,7 +86,7 @@ public final class PanelScreen extends PanelPage {
         }
     }
     private float starX(Item t){
-        if(t.shortcut())return 285;
+        if(shortcut(t))return 285;
         return Math.min(titleRoom(t)+83,83+new Canvas(null,font).width(t.name(),18,true));
     }
     private int titleRoom(Item t){
@@ -89,6 +98,8 @@ public final class PanelScreen extends PanelPage {
     String icon(Item item){
         var entry=catalog.entries.get(item);
         if(entry!=null)return entry.icon();
+        var bound=catalog.settings.get(item);
+        if(bound!=null)return bound.icon;
         if(Tools.items.contains(item))return Tools.icon(item);
         if(HudSettings.items.contains(item))return HudSettings.icons[HudSettings.items.indexOf(item)];
         return Appearance.icons[Appearance.items.indexOf(item)];
@@ -106,7 +117,7 @@ public final class PanelScreen extends PanelPage {
         activeSection[tab]=i;refresh();blurSearch();
     }
     void wheelAction(Item t){
-        if(t.shortcut()){
+        if(shortcut(t)){
             // Wheel shortcuts return directly to the game, without an intermediate panel.
             try{catalog.entries.get(t).action().open(null);}
             catch(ReflectiveOperationException|LinkageError|RuntimeException e){
@@ -135,7 +146,8 @@ public final class PanelScreen extends PanelPage {
         public String hint(){return UiLang.label(hint);}
         boolean slider(){return hi>lo;}
         boolean swatches(){return key.equals("accent");}
-        boolean shortcut(){return group==MODS&&key.equals(Catalog.VOX);}
+        /** Its logo is larger than the icons of other links. */
+        boolean logo(){return group==MODS&&key.equals(Catalog.VOX);}
     }
     final List<Item> allItems=new ArrayList<>();
     final Catalog catalog;
@@ -144,9 +156,14 @@ public final class PanelScreen extends PanelPage {
     private int pendingModifier=-1;
     Object read(Item t){
         if(catalog.entries.containsKey(t))return t.key;
+        var bound=catalog.settings.get(t);
+        if(bound!=null)return bound.get();
         return appearance.get(t.key);
     }
-    private Object original(Item t){return Appearance.defaults.get(t.key);}
+    private Object original(Item t){
+        var bound=catalog.settings.get(t);
+        return bound!=null?bound.initial():Appearance.defaults.get(t.key);
+    }
     private int scope(){
         if(cards.isEmpty()||!query.isBlank()||tab==HOME||tab==SAVED)return -1;
         if(Tools.group(tab))return tab;
@@ -160,11 +177,13 @@ public final class PanelScreen extends PanelPage {
     }
     boolean adjustingGamma(){return sliding!=null&&sliding.key.equals("gamma_percent");}
     String actionLabel(Item t){
-        if(t.shortcut())return UiLang.tr("value.open");
+        if(shortcut(t))return UiLang.tr("value.open");
         return read(t) instanceof Boolean b?value(t,!b):UiLang.tr("value.edit");
     }
     String value(Item t,Object v){
         int n=v instanceof Integer i?i:0;
+        var bound=catalog.settings.get(t);
+        if(bound!=null&&t.slider())return bound.text(v);
         return switch(t.key){
             case "transparency","dimming","hud_opacity","hud_scale","gear_limit","gamma_percent" -> n+"%";
             case "effect_limit" -> UiLang.format("value.seconds",n);
@@ -235,7 +254,10 @@ public final class PanelScreen extends PanelPage {
         allItems.addAll(HudSettings.items);
         allItems.addAll(Tools.items);
         allItems.addAll(Appearance.items);
+        allItems.addAll(catalog.settings.keySet());
         allItems.addAll(catalog.entries.keySet());
+        var mods=allItems.stream().filter(t->t.group==MODS).toList();
+        splitMods=mods.stream().anyMatch(Catalog::config)&&!mods.stream().allMatch(Catalog::config);
         parent=from;
         swatchOn[appearance.hue().ordinal()]=1;
         for(Item item:allItems){
@@ -247,7 +269,7 @@ public final class PanelScreen extends PanelPage {
     }
     static float progress(Item item,Object v){
         if(v instanceof Boolean b)return b?1:0;
-        if(v instanceof Integer i)return (i-item.lo)/(float)(item.hi-item.lo);
+        if(v instanceof Integer i)return clamp((i-item.lo)/(float)(item.hi-item.lo));
         return 0;
     }
     static boolean segmented(Item item){
@@ -375,6 +397,7 @@ public final class PanelScreen extends PanelPage {
                 var keys=sections().get(activeSection[tab]).keys;
                 yield keys.stream().map(key->allItems.stream().filter(t->t.key.equals(key)).findFirst().orElseThrow()).toList();
             }
+            case MODS->allItems.stream().filter(t->t.group==MODS&&sectionOf(t)==activeSection[MODS]).toList();
             default->allItems.stream().filter(t->t.group==tab).toList();
         };
         else cards=allItems.stream().filter(t->{
@@ -395,7 +418,7 @@ public final class PanelScreen extends PanelPage {
                     default->"";
                 };
                 case APPEARANCE->Appearance.keywords(t.key)+" "+DetailScreen.terms(t.key);
-                case MODS->Catalog.aliases(t.key);
+                case MODS,GAME->Catalog.aliases(t.key);
                 case MUSIC->"音乐 歌曲 "+Tools.keywords(t.key);
                 case ASSIST->"游戏辅助 "+Tools.keywords(t.key);
                 default->"";
@@ -766,7 +789,8 @@ public final class PanelScreen extends PanelPage {
             return;
         }
         int i=Tools.items.contains(item)?Tools.items.indexOf(item):HudSettings.items.contains(item)?HudSettings.items.indexOf(item):Appearance.items.indexOf(item);
-        int accent=blend(accents[i%accents.length],WHITE,.10f*style.glass);
+        var bound=catalog.settings.get(item);
+        int accent=blend(bound!=null?bound.accent:accents[i%accents.length],WHITE,.10f*style.glass);
         c.draw("tile",20,18,34,34,accent,.125f+.055f*m.hot);
         c.icon(icon(item),37,35,21,accent);
         c.bounded(item.name(),66,35,18,true,BODY,titleRoom(item));
@@ -801,7 +825,7 @@ public final class PanelScreen extends PanelPage {
                 c.description(HyperionClient.hud.music.lyricStatus(),22,88,315,style.sub);
             }else c.description(hint,22,88,315,style.sub);
         }else if(slider){
-            String str=value(item,v);
+            String str=c.fit(value(item,v),16,true,105);
             float ww=c.width(str,16,true)+19;
             c.draw("numberBg",335-ww,21.5f,ww,27,0x101010,.43f*style.glass);
             boolean preset=item.key.equals("gamma_percent")&&!appearance.enabled("gamma_override")&&!adjustingGamma();
@@ -832,16 +856,16 @@ public final class PanelScreen extends PanelPage {
         boolean saved=favorites.contains(item.key);
         float x=starX(item);
         if(starOver==item)c.icon("starDot",x,35,27,0xffce74,.14f);
-        c.icon(saved?"saved":"star",x,35,item.shortcut()?19:16,saved||starOver==item?0xffce74:SUB,
-            saved||starOver==item?1:(item.shortcut()?.72f:.38f)+.48f*m.hot);
+        c.icon(saved?"saved":"star",x,35,shortcut(item)?19:16,saved||starOver==item?0xffce74:SUB,
+            saved||starOver==item?1:(shortcut(item)?.72f:.38f)+.48f*m.hot);
     }
     private void drawLink(Canvas c,Item item,Catalog.Entry e,Motion m){
         boolean editing=recording==item;
         int accent=e.accent();
         c.draw("tile",20,18,36,36,accent,.13f+.07f*m.hot);
-        c.icon(e.icon(),38,36,item.shortcut()?30:22,accent);
-        c.text(c.fit(item.name(),19,true,item.shortcut()?198:237),68,36,19,true,BODY);
-        if(item.shortcut())drawStar(c,item,m);
+        c.icon(e.icon(),38,36,item.logo()?30:22,accent);
+        c.text(c.fit(item.name(),19,true,shortcut(item)?198:237),68,36,19,true,BODY);
+        if(shortcut(item))drawStar(c,item,m);
         if(e.binding()!=null){
             String name=editing?"…":e.binding().getTranslatedKeyMessage().getString();
             name=c.fit(name,15,true,105);
@@ -1034,10 +1058,16 @@ public final class PanelScreen extends PanelPage {
     private void apply(Item item,Object v,boolean restore){
         try{
             if(!preference(item))return;
+            var bound=catalog.settings.get(item);
+            if(bound!=null){
+                bound.set(v);
+                feedback(UiLang.format(restore?"panel.restored":"panel.saved",item.name()),false);
+                return;
+            }
             appearance.set(item.key,v);
             if(!restore&&item.key.equals("gamma_percent"))appearance.set("gamma_override",true);
             if(saveAppearance())feedback(UiLang.format(restore?"panel.restored":"panel.saved",item.name()),false);
-        }catch(RuntimeException|LinkageError e){
+        }catch(IOException|RuntimeException|LinkageError e){
             feedback(UiLang.tr("panel.apply_error"),true);
             HyperionClient.report(e);
         }

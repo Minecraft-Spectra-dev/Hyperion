@@ -25,6 +25,7 @@ final class Tools {
         new Item("steady_vision",ASSIST,"@option.steady_vision","@option.steady_vision.hint"),
         new Item("no_view_bob",ASSIST,"@option.no_view_bob","@option.no_view_bob.hint"),
         new Item("no_damage_tilt",ASSIST,"@option.no_damage_tilt","@option.no_damage_tilt.hint"),
+        assist("no_pumpkin"),
         assist("health_warn"),assist("health_limit",1,10),assist("air_warn"),assist("food_warn"),
         assist("portal_coords"),assist("mining_guard"),assist("mining_limit",1,32),
         assist("drop_confirm"),assist("single_place"),assist("held_count"),assist("free_slots"),
@@ -33,7 +34,7 @@ final class Tools {
     private static Item assist(String id){return assist(id,0,0);}
     private static Item assist(String id,int lo,int hi){return new Item(id,ASSIST,"@option."+id,"@option."+id+".hint",lo,hi);}
     static final String[] icons={"shield","bell","armor","timer","privacy","music","album","lyrics","progress","delay","signal","pick","stars",
-        "sun","exposure","flame","moon","footprints","heart",
+        "sun","exposure","flame","moon","footprints","heart","eye",
         "heart","healthLimit","airWaves","food","portal","guard","pick","lock","brick","boxes","bag","camera"};
     static final Map<String,Object> defaults=Map.ofEntries(
         Map.entry("gear_warn",true),Map.entry("effect_warn",true),
@@ -43,7 +44,7 @@ final class Tools {
         Map.entry("slot_numbers",true),Map.entry("unbreaking_factor",true),
         Map.entry("gamma_override",false),Map.entry("gamma_percent",200),
         Map.entry("steady_light",false),Map.entry("steady_vision",false),
-        Map.entry("no_view_bob",false),Map.entry("no_damage_tilt",false),
+        Map.entry("no_view_bob",false),Map.entry("no_damage_tilt",false),Map.entry("no_pumpkin",false),
         Map.entry("health_warn",false),Map.entry("health_limit",4),Map.entry("air_warn",false),
         Map.entry("food_warn",false),Map.entry("portal_coords",false),
         Map.entry("mining_guard",false),Map.entry("mining_limit",3),Map.entry("drop_confirm",false),
@@ -61,6 +62,7 @@ final class Tools {
             case "steady_vision"->"夜视 药水 防闪 night vision flashing";
             case "no_view_bob"->"走路 晃动 镜头 防晕 view bobbing";
             case "no_damage_tilt"->"受击 受伤 视角 倾斜 抖动 镜头 hurt camera damage tilt";
+            case "no_pumpkin"->"雕刻南瓜 头盔 遮挡 视野 末影人 carved pumpkin blur overlay";
             case "health_warn","health_limit"->"残血 低血量 生命 红心 health threshold hearts";
             case "air_warn"->"氧气 气泡 水下 溺水 呼吸 oxygen underwater air";
             case "food_warn"->"饥饿 饥饿值 饱食度 进食 疾跑 hunger food sprint";
