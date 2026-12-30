@@ -25,7 +25,7 @@ public final class HudPlaces {
                 Math.abs(x+w-a.x-a.w)<=slack&&Math.abs(y+h-a.y-a.h)<=slack;
         }
         /** Tints and backdrops cover the screen and have no place of their own. */
-        boolean covers(int width,int height){return w>=width*.95f&&h>=height*.95f;}
+        boolean covers(int width,int height){return w>=width*.9f&&h>=height*.9f;}
     }
     private static final class Seen{Area area;long frame;boolean resized;}
     /** What to undo after an element has been drawn. */
@@ -39,6 +39,8 @@ public final class HudPlaces {
     private static boolean registryAvailable=true;
     /** Pictures in pictures, such as maps and models, ignore transforms. What draws them would be torn apart. */
     private static final Set<String> fixed=new HashSet<>();
+    /** Elements last seen covering the screen. Kept between worlds, as they cannot be measured again before they are drawn. */
+    private static final Set<String> wide=new HashSet<>();
     private static boolean measuring,picture;
     private static float left,top,right,bottom;
     private HudPlaces(){}
@@ -128,7 +130,9 @@ public final class HudPlaces {
         entry.area=settle(entry.area,pass,left,top,right,bottom);
         entry.frame=frame;
         entry.resized=false;
-        if(!entry.area.covers(screenW,screenH)&&!ShotPrivacy.hidesHud())HudSnapshot.finish(pass.key,pass,entry.area);
+        boolean full=entry.area.covers(screenW,screenH);
+        if(full)wide.add(pass.key);else wide.remove(pass.key);
+        if(!full&&!ShotPrivacy.hidesHud())HudSnapshot.finish(pass.key,pass,entry.area);
     }
     /** Back to where the element would be without us. Bounds are whole GUI pixels, so ignore what rounding alone can change. */
     static Area settle(Area old,Pass pass,float left,float top,float right,float bottom){
@@ -164,7 +168,9 @@ public final class HudPlaces {
         if(!registryAvailable)keys.addAll(seen.keySet());
         keys.removeAll(fixed);
         if(HyperionClient.hud!=null&&!HyperionClient.hud.vanillaEffects(Minecraft.getInstance()))keys.remove(EFFECTS);
-        keys.removeIf(key->seen.containsKey(key)&&seen.get(key).area.covers(screenW,screenH));
+        keys.removeAll(wide);
+        // By default its gauges are in every corner. Wait for the real size, as only some of them may be on.
+        keys.removeIf(key->key.startsWith("elytrahud3:")&&!seen.containsKey(key));
         return keys;
     }
     static Area measured(String key){var entry=seen.get(key);return entry==null?null:entry.area;}
