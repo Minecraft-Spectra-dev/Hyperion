@@ -38,14 +38,14 @@ final class HudLayout {
         }
     }
     /** Elements from outside Hyperion may touch the edge of the screen, as they do by default. */
-    static float edge(String key){return key.equals(HotbarGroup.KEY)||DetailArmor.KEYS.contains(key)||HudPlaces.external(key)?0:EDGE;}
+    static float edge(String key){return key.equals(HotbarGroup.KEY)||OwnPlaces.KEYS.contains(key)||HudPlaces.external(key)?0:EDGE;}
     private static final List<String> saved=java.util.stream.Stream.concat(keys.stream(),
         java.util.stream.Stream.of(HotbarGroup.KEY)).toList();
     final LinkedHashMap<String,Position> pins=new LinkedHashMap<>();
     final Set<String> hidden=new LinkedHashSet<>();
     final boolean menu;
-    /** Detail Armor Bar's own placements, only while editing. Holds what there is to edit. */
-    final Map<String,Object> detail=new LinkedHashMap<>();
+    /** Places that other mods keep themselves, only while editing. Holds what there is to edit. */
+    final Map<String,Object> foreign=new LinkedHashMap<>();
     String picture="";
     private static final int DEFAULT_SHADE=50;
     int shade=DEFAULT_SHADE;
@@ -65,7 +65,7 @@ final class HudLayout {
         }
         if(!menu)for(String key:external(a)){
             var pos=Position.parse(a.extra(PLACE+key,""));
-            if(pos!=null)pins.put(key,pos);
+            if(pos!=null&&HudPlaces.allowed(key))pins.put(key,pos);
         }
     }
     private static final String PLACE="place.";
@@ -81,14 +81,14 @@ final class HudLayout {
     void restore(HudLayout other){
         pins.clear();pins.putAll(other.pins);hidden.clear();hidden.addAll(other.hidden);
         picture=other.picture;shade=other.shade;
-        detail.clear();detail.putAll(other.detail);
+        foreign.clear();foreign.putAll(other.foreign);
     }
-    boolean same(HudLayout other){return pins.equals(other.pins)&&detail.equals(other.detail);}
+    boolean same(HudLayout other){return pins.equals(other.pins)&&foreign.equals(other.foreign);}
     /** Back to the default place and size. */
     void reset(String key){
-        if(DetailArmor.KEYS.contains(key)){
-            var standard=DetailArmor.standard(key);
-            if(standard!=null)detail.replace(key,standard);
+        if(OwnPlaces.KEYS.contains(key)){
+            var standard=OwnPlaces.standard(key);
+            if(standard!=null)foreign.replace(key,standard);
         }else pins.remove(key);
     }
     List<String> elements(){return menu?HomeMenu.KEYS:saved;}
@@ -108,9 +108,10 @@ final class HudLayout {
             if(menu)a.extraValue("menu.hide."+key,hidden.contains(key)?"true":null);
         }
     }
-    static int limit(String key){return DetailArmor.KEYS.contains(key)?DetailArmor.LIMIT:200;}
+    static int limit(String key){return OwnPlaces.KEYS.contains(key)?OwnPlaces.limit(key):200;}
+    static int least(String key){return OwnPlaces.KEYS.contains(key)?OwnPlaces.least(key):50;}
     int percent(String key){
-        if(DetailArmor.KEYS.contains(key))return detail.containsKey(key)?DetailArmor.percent(detail.get(key)):100;
+        if(OwnPlaces.KEYS.contains(key))return foreign.containsKey(key)?OwnPlaces.size(foreign.get(key)):100;
         return pins.containsKey(key)?pins.get(key).size():100;
     }
     static float scale(Minecraft mc){

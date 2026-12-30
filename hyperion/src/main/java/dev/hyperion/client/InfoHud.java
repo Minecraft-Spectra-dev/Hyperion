@@ -236,7 +236,7 @@ final class InfoHud {
     }
     private record Block(Box box,List<Row> rows,boolean right){}
     private static void clearPinned(List<Block> blocks,HudLayout current,float width,float height){
-        Box map=XaeroHud.bounds(width,height);
+        Box map=XaeroHud.bounds(width,height,current);
         if(current.pins.isEmpty()&&map==null)return;
         var fixed=new ArrayList<Box>();
         if(map!=null)fixed.add(map);

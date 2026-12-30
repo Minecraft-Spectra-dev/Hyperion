@@ -37,10 +37,19 @@ public final class HudPlaces {
     /** Keys of these elements are identifiers, which none of our own keys look like. */
     static boolean external(String key){return key.indexOf(':')>=0;}
 
+    /** Xaero's maps share one element and only part of it follows a transform, so moving it tears the map apart. */
+    private static boolean excluded(Identifier layer){
+        return EXCLUDED.contains(layer)||layer.getNamespace().startsWith("xaero");
+    }
+    /** Whether a saved place may be used. Those of excluded elements are dropped with the next save. */
+    static boolean allowed(String key){
+        var id=Identifier.tryParse(key);
+        return id!=null&&!excluded(id);
+    }
     /** Null when there is nothing to undo. */
     public static Pass begin(Identifier root,Identifier layer,GuiGraphicsExtractor g){
         if(HotbarGroup.owns(root,layer))return HotbarGroup.push(root,g)?new Pass(null,true,0,0,1):null;
-        if(measuring||HyperionClient.hud==null||EXCLUDED.contains(layer))return null;
+        if(measuring||HyperionClient.hud==null||excluded(layer))return null;
         int width=g.guiWidth(),height=g.guiHeight();
         if(width!=screenW||height!=screenH){seen.clear();screenW=width;screenH=height;}
         String key=layer.toString();

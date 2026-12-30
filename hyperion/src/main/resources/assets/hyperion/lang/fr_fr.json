@@ -493,6 +493,7 @@
   "hyperion.layout.hotbar": "Barre d’action et état",
   "hyperion.layout.detail_durability": "Durabilité Detail Armor Bar",
   "hyperion.layout.detail_armor": "Armure Detail Armor Bar",
+  "hyperion.layout.auto": "Auto",
   "hyperion.layout.game.spectator_menu": "Menu spectateur",
   "hyperion.layout.game.spectator_tooltip": "Aide spectateur",
   "hyperion.layout.game.mob_effects": "Icônes d’effets",

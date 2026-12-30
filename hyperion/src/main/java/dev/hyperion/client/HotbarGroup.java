@@ -36,7 +36,7 @@ public final class HotbarGroup {
     public static boolean hidden(Identifier layer){
         hooked=true;
         String key=DetailArmor.key(layer);
-        return key!=null&&editor() instanceof LayoutScreen screen&&screen.draft.detail.containsKey(key);
+        return key!=null&&editor() instanceof LayoutScreen screen&&screen.draft.foreign.containsKey(key);
     }
     static boolean owns(Identifier root,Identifier layer){return ROOTS.contains(root)&&(root.equals(layer)||statusBar(layer));}
     /** For the elements above. Returns whether a matrix was pushed. */

@@ -34,7 +34,7 @@ final class LayoutScreen extends ClientScreen {
     private long lastFrame;
     private float statusWidth;
     private Thread importing;
-    private final Map<String,Object> detailBefore;
+    private final Map<String,Object> foreignBefore;
     private static final String[] tips={"panel.cancel","layout.undo","layout.reset","layout.snap","layout.shrink","layout.grow","layout.commit"};
 
     LayoutScreen(Screen parent,InfoHud hud){
@@ -44,8 +44,8 @@ final class LayoutScreen extends ClientScreen {
         super(Component.literal(UiLang.tr(menu?"layout.menu":"layout.edit")));
         this.parent=parent;this.hud=hud;
         draft=menu?new HudLayout(hud.settings,true):new HudLayout(hud.layout);
-        if(!menu)draft.detail.putAll(DetailArmor.placements());
-        detailBefore=Map.copyOf(draft.detail);
+        if(!menu)draft.foreign.putAll(OwnPlaces.read());
+        foreignBefore=Map.copyOf(draft.foreign);
     }
     @Override protected void init(){
         k=scale(minecraft);w=width/k;h=height/k;
@@ -72,7 +72,7 @@ final class LayoutScreen extends ClientScreen {
         if(i==6&&importing!=null)return true;
         if(i==1)return undo.isEmpty();
         if(i==4||i==5)return selected==null||find(selected)==null||
-            (i==4?draft.percent(selected)<=50:draft.percent(selected)>=limit(selected));
+            (i==4?draft.percent(selected)<=least(selected):draft.percent(selected)>=limit(selected));
         return false;
     }
     private int button(float x,float y){
@@ -105,7 +105,7 @@ final class LayoutScreen extends ClientScreen {
                 c.line(0,h/2,w,1,WHITE,.14f);
             }
             if(draft.menu)boxes=HomeMenu.paint(c,w,h,draft,null,x,y);
-            var map=draft.menu?null:XaeroHud.bounds(w,h);
+            var map=draft.menu?null:XaeroHud.bounds(w,h,draft);
             if(map!=null)mapFrame(c,map);
             if(guideX>=0)c.line(guideX,0,1.2f,h,accent,.92f);
             if(guideY>=0)c.line(0,guideY,w,1.2f,accent,.92f);
@@ -162,11 +162,14 @@ final class LayoutScreen extends ClientScreen {
             c.sliced("editFrame",box.x(),box.y(),box.w(),box.h(),11,WHITE,.3f);
             if(minecraft.level==null)c.centered(title(box.key()),box.centerX(),box.centerY(),15,true,BODY,box.w()-16);
             list.add(box);
-            if(DetailArmor.automatic(draft.detail.get(DetailArmor.ARMOR)))DetailArmor.draw(c,HotbarGroup.armor(box,k));
+            if(DetailArmor.automatic(draft.foreign.get(DetailArmor.ARMOR)))DetailArmor.draw(c,HotbarGroup.armor(box,k));
         }
-        draft.detail.forEach((key,placement)->{
-            var box=DetailArmor.box(key,placement,k,width,height);
-            if(box!=null){DetailArmor.draw(c,box);list.add(box);}
+        draft.foreign.forEach((key,placement)->{
+            var box=OwnPlaces.box(key,placement,k,width,height);
+            if(box==null)return;
+            // The frame of the map has been drawn already. Everything else stays within reach above it.
+            if(key.equals(XaeroMap.KEY))list.addFirst(box);
+            else{DetailArmor.draw(c,box);list.add(box);}
         });
         return list;
     }
@@ -210,15 +213,21 @@ final class LayoutScreen extends ClientScreen {
         }
         float cy=statusY();
         String status=saveError?UiLang.tr("layout.failed"):hot==3?(snap?UiLang.tr("layout.snap_off"):UiLang.tr("layout.snap_on")):
-            hot>=0&&!disabled(hot)?UiLang.tr(tips[hot]):selected==null?(draft.menu?UiLang.tr("layout.menu"):UiLang.tr("layout.edit")):title(selected)+"    "+draft.percent(selected)+"%";
+            hot>=0&&!disabled(hot)?UiLang.tr(tips[hot]):selected==null?(draft.menu?UiLang.tr("layout.menu"):UiLang.tr("layout.edit")):title(selected)+"    "+amount(selected);
         float width=statusWidth=c.width(status,16,true)+58;
         c.sliced("hudBg",239-width/2,cy-18,width,36,9,0x161616,.94f);
         c.icon("layout",239-width/2+21,cy,18,accent);
         c.text(status,239-width/2+39,cy,16,true,saveError?WARM:BODY);
         c.restore();
     }
+    private String amount(String key){
+        int size=draft.percent(key);
+        if(!(draft.foreign.get(key) instanceof XaeroMap.Place place))return size+"%";
+        return place.size()>0?Integer.toString(size):UiLang.tr("layout.auto")+" "+size;
+    }
     private String title(String key){
         if(draft.menu)return HomeMenu.label(key);
+        if(key.equals(XaeroMap.KEY))return UiLang.tr("option.xaerominimap");
         if(key.equals(HotbarGroup.KEY)||DetailArmor.KEYS.contains(key))return UiLang.tr("layout."+key);
         if(HudPlaces.external(key))return HudPlaces.title(key);
         for(var t:HudSettings.items)if(t.key().equals(key))return t.name();
@@ -234,9 +243,13 @@ final class LayoutScreen extends ClientScreen {
         draft.restore(undo.removeLast());
         dragging=false;guideX=guideY=-1;
     }
+    private static int next(String key,int old,int amount){
+        int least=least(key),limit=limit(key);
+        return least>limit?old:Math.clamp(old+amount,least,limit);
+    }
     private void resize(Box b,int amount){
         if(b==null)return;
-        int old=draft.percent(b.key()),next=Math.clamp(old+amount,50,limit(b.key()));
+        int old=draft.percent(b.key()),next=next(b.key(),old,amount);
         if(next==old)return;
         remember();
         float bw=b.w()*next/old,bh=b.h()*next/old;
@@ -245,8 +258,8 @@ final class LayoutScreen extends ClientScreen {
         pin(resized,left,top,next);
     }
     private void pin(Box b,float left,float top,int percent){
-        if(DetailArmor.KEYS.contains(b.key()))
-            draft.detail.computeIfPresent(b.key(),(key,at)->DetailArmor.move(key,at,left,top,k,width,height,percent));
+        if(OwnPlaces.KEYS.contains(b.key()))
+            draft.foreign.computeIfPresent(b.key(),(key,at)->OwnPlaces.move(key,at,left,top,k,width,height,percent));
         else draft.pins.put(b.key(),b.move(left,top,w,h,percent));
     }
     /** Keep the toolbar off the element being edited. */
@@ -316,7 +329,7 @@ final class LayoutScreen extends ClientScreen {
             if(button((float)e.x()/k,(float)e.y()/k)==i&&!disabled(i))switch(i){
                 case 0->onClose();
                 case 1->undo();
-                case 2->{remember();draft.pins.clear();DetailArmor.KEYS.forEach(draft::reset);draft.hidden.clear();selected=null;topDock=false;}
+                case 2->{remember();draft.pins.clear();OwnPlaces.KEYS.forEach(draft::reset);draft.hidden.clear();selected=null;topDock=false;}
                 case 3->snap=!snap;
                 case 4,5->resize(find(selected),i==4?-5:5);
                 case 6->save();
@@ -357,8 +370,8 @@ final class LayoutScreen extends ClientScreen {
             float dx=code==KEY_LEFT?-1:code==KEY_RIGHT?1:0,dy=code==KEY_UP?-1:code==KEY_DOWN?1:0;
             if(dx!=0||dy!=0){
                 remember();float step=e.hasShiftDown()?10:1;
-                // The mod stores whole GUI pixels, which can be wider than one of our units.
-                if(DetailArmor.KEYS.contains(selected))step=Math.max(step,1/k);
+                // These mods store whole GUI pixels, which can be wider than one of our units.
+                if(OwnPlaces.KEYS.contains(selected))step=Math.max(step,1/k);
                 move(b.x()+dx*step,b.y()+dy*step,false);
             }
         }
@@ -374,8 +387,8 @@ final class LayoutScreen extends ClientScreen {
             hud.settings.save();
             if(!draft.menu){
                 hud.layout=new HudLayout(draft);
-                hud.layout.detail.clear();
-                if(!draft.detail.equals(detailBefore)&&!DetailArmor.save(draft.detail)){saveError=true;return;}
+                hud.layout.foreign.clear();
+                if(!OwnPlaces.save(draft.foreign,foreignBefore)){saveError=true;return;}
             }
             onClose();
         }catch(IOException|SecurityException ex){
