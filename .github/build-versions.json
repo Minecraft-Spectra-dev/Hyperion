@@ -1,0 +1,8 @@
+{
+  "fabric-loader": "0.20.1",
+  "builds": [
+    { "minecraft": "26.3", "fabric-api": "0.166.2+26.3" },
+    { "minecraft": "26.4", "fabric-api": "0.169.4+26.4" },
+    { "minecraft": "26.4.1", "fabric-api": "0.170.1+26.4.1" }
+  ]
+}
