@@ -1,6 +1,8 @@
 package dev.hyperion.client;
 
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import com.mojang.blaze3d.platform.cursor.CursorType;
+import org.lwjgl.sdl.SDLMouse;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.*;
@@ -20,6 +22,20 @@ final class LayoutScreen extends ClientScreen {
     private final ArrayDeque<HudLayout> undo=new ArrayDeque<>();
     private float offsetX,offsetY,guideX=-1,guideY=-1;
     private boolean dragging,snap=true,saveError,topDock;
+    private Grip grip;
+    private static final class Diagonal {
+        static final CursorType DOWN=CursorType.createStandardCursor(SDLMouse.SDL_SYSTEM_CURSOR_NWSE_RESIZE,"nwse-resize",CursorTypes.RESIZE_ALL);
+        static final CursorType UP=CursorType.createStandardCursor(SDLMouse.SDL_SYSTEM_CURSOR_NESW_RESIZE,"nesw-resize",CursorTypes.RESIZE_ALL);
+    }
+    /** Always measure from the press, so integer percentages cannot accumulate drift. */
+    private record Grip(Box start,int size,int sx,int sy,float x,float y){
+        float left(float width){return sx<0?start.right()-width:start.x();}
+        float top(float height){return sy<0?start.bottom()-height:start.y();}
+        float factor(float mx,float my){
+            float w=start.w(),h=start.h();
+            return 1+((mx-x)*sx*w+(my-y)*sy*h)/(w*w+h*h);
+        }
+    }
     float k,w,h;
     private record Tool(int x,int width){
         boolean contains(float mx,float my){
@@ -32,7 +48,10 @@ final class LayoutScreen extends ClientScreen {
     private final float[] glow=new float[tools.length];
     private float knob=1;
     private long lastFrame;
-    private float statusWidth;
+    private float statusWidth,dockShift;
+    private boolean picking;
+    private int firstLayer;
+    private static final int ROW=34,LIST_WIDTH=334;
     private Thread importing;
     private final Map<String,Object> foreignBefore;
     private static final String[] tips={"panel.cancel","layout.undo","layout.reset","layout.snap","layout.shrink","layout.grow","layout.commit"};
@@ -49,7 +68,7 @@ final class LayoutScreen extends ClientScreen {
     }
     @Override protected void init(){
         k=scale(minecraft);w=width/k;h=height/k;
-        dragging=false;guideX=guideY=-1;pressed=-1;
+        dragging=false;grip=null;guideX=guideY=-1;pressed=-1;dockShift=0;
     }
     @Override void drawBackground(GuiGraphicsExtractor g,int mx,int my,float delta){
         if(draft.menu){
@@ -59,10 +78,15 @@ final class LayoutScreen extends ClientScreen {
             g.fill(0,0,width,height,0x73000000);
         }
     }
-    private float left(){return w/2-239;}
-    private float top(){return topDock?27:h-134;}
+    private float left(){return w/2-239+dockShift;}
+    private float dockHeight(){return draft.menu?134:Math.min(h*.46f,76/k+72);}
+    private float top(){
+        if(topDock)return 27;
+        return h-dockHeight();
+    }
     private float statusY(){return topDock?87:-29;}
     private boolean overDock(float x,float y){
+        if(picking)return true;
         if(draft.menu&&extras(x,y)>=0)return true;
         x-=left();y-=top();
         return x>=0&&x<=478&&y>=0&&y<=58||
@@ -85,15 +109,27 @@ final class LayoutScreen extends ClientScreen {
         return null;
     }
     private Box hit(float x,float y){
-        for(var box:boxes.reversed())if(box.hit(x,y))return box;
+        Box active=find(selected);
+        if(active!=null&&active.hit(x,y))return active;
+        for(var box:boxes.reversed())if(box.hit(x,y)&&HudPreview.visible(box,draft,selected,width,height))return box;
         return null;
     }
+    private float handleX(Box b,int sign){return Math.clamp(sign<0?b.x()-4:b.right()+4,5,w-5);}
+    private float handleY(Box b,int sign){return Math.clamp(sign<0?b.y()-4:b.bottom()+4,5,h-5);}
+    private Grip handle(float x,float y){
+        Box b=find(selected);
+        if(b==null||least(selected)>=limit(selected))return null;
+        int sx=x<b.centerX()?-1:1,sy=y<b.centerY()?-1:1;
+        return Math.abs(handleX(b,sx)-x)<=10&&Math.abs(handleY(b,sy)-y)<=10?
+            new Grip(b,draft.percent(selected),sx,sy,x,y):null;
+    }
     @Override void drawPage(GuiGraphicsExtractor g,int mx,int my){
+        if(!draft.menu&&ShotPrivacy.shooting())return;
         var c=new Canvas(g,font);
         float x=mx/k,y=my/k;
         var win=minecraft.getWindow();
-        double sx=minecraft.mouseHandler.getScaledXPos(win),sy=minecraft.mouseHandler.getScaledYPos(win);
-        if(Math.abs(mx-sx)<1.1&&Math.abs(my-sy)<1.1){x=(float)sx/k;y=(float)sy/k;}
+        double pxMouse=minecraft.mouseHandler.getScaledXPos(win),pyMouse=minecraft.mouseHandler.getScaledYPos(win);
+        if(Math.abs(mx-pxMouse)<1.1&&Math.abs(my-pyMouse)<1.1){x=(float)pxMouse/k;y=(float)pyMouse/k;}
         int accent=hud.settings.hue().rgb;
         c.translate(0,0);
         g.pose().scale(k);
@@ -113,33 +149,41 @@ final class LayoutScreen extends ClientScreen {
                 var list=external(c);
                 list.addAll(hud.paint(minecraft,c,w,h,draft,true,selected));
                 boxes=list;
+                if(selected!=null&&HudPlaces.external(selected)&&find(selected) instanceof Box b)
+                    HudPreview.draw(c,b,k,true);
             }
             if(selected!=null&&find(selected)==null)selected=null;
             var hover=dragging||overDock(x,y)||pressed>=0?null:hit(x,y);
+            var corner=dragging?grip:overDock(x,y)||pressed>=0?null:handle(x,y);
             for(var box:boxes){
                 boolean active=box.key().equals(selected);
-                if(active||box==hover){
+                if(active||box==hover&&corner==null){
                     float xx=box.x()-4,yy=box.y()-4,ww=box.w()+8,hh=box.h()+8;
                     int color=active?accent:WHITE;
                     c.sliced("editFrame",xx,yy,ww,hh,11,color,active?.96f:.54f);
-                    if(active)for(float px:new float[]{xx,xx+ww})for(float py:new float[]{yy,yy+hh}){
-                        c.icon("circle",px,py,8,0x161616);
-                        c.icon("circle",px,py,5.5f,color);
+                    if(active&&least(selected)<limit(selected))for(int sx=-1;sx<=1;sx+=2)for(int sy=-1;sy<=1;sy+=2){
+                        float px=handleX(box,sx),py=handleY(box,sy);
+                        boolean on=corner!=null&&corner.sx==sx&&corner.sy==sy;
+                        c.icon("circle",px,py,on?14:10,0x161616);
+                        c.icon("circle",px,py,on?10:7,on?WHITE:color);
                     }
                 }
             }
             if(boxes.isEmpty())c.center(UiLang.tr("layout.empty"),w/2,h/2,20,true,BODY);
-            if(hover!=null||dragging)g.requestCursor(CursorTypes.RESIZE_ALL);
-            int hot=dragging?-1:button(x,y);
+            if(corner!=null)g.requestCursor(corner.sx==corner.sy?Diagonal.DOWN:Diagonal.UP);
+            else if(hover!=null||dragging)g.requestCursor(CursorTypes.RESIZE_ALL);
+            int hot=dragging||picking?-1:button(x,y);
             if(hot>=0&&!disabled(hot))g.requestCursor(CursorTypes.POINTING_HAND);
             if(!dragging){
                 toolbar(c,hot,accent);
                 if(draft.menu)menuTools(c,x,y);
+                else if(picking)layerList(c,x,y,accent);
+                else if(overStatus(x,y))g.requestCursor(CursorTypes.POINTING_HAND);
             }
             else if(selected!=null){
                 Box b=find(selected);
                 if(b!=null){
-                    String pos=Math.round(b.x())+" , "+Math.round(b.y());
+                    String pos=grip!=null?amount(selected):Math.round(b.x())+" , "+Math.round(b.y());
                     float px=Math.clamp(b.centerX(),74,w-74),py=b.y()>52?b.y()-26:b.bottom()+26;
                     c.sliced("hudBg",px-60,py-15,120,30,9,0x181818,.93f);
                     c.center(pos,px,py,15,true,BODY);
@@ -149,18 +193,10 @@ final class LayoutScreen extends ClientScreen {
     }
     /** Elements that the game and other mods draw. Those that are on screen show through from below this one. */
     private List<Box> external(Canvas c){
-        var list=new ArrayList<Box>(HudPlaces.boxes(draft,k,width,height));
-        for(var box:list){
-            boolean live=minecraft.level!=null&&HudPlaces.live(box.key());
-            if(!live)c.sliced("hudBg",box.x(),box.y(),box.w(),box.h(),9,0x181818,.4f);
-            c.sliced("editFrame",box.x(),box.y(),box.w(),box.h(),11,WHITE,.3f);
-            if(!live)c.centered(title(box.key()),box.centerX(),box.centerY(),15,true,BODY,Math.max(20,box.w()-16));
-        }
+        var list=HudPreview.layers(c,draft,k,width,height,selected);
         if(HotbarGroup.available(minecraft)){
             var box=HotbarGroup.box(draft,k,width,height);
-            if(minecraft.level==null)c.sliced("hudBg",box.x(),box.y(),box.w(),box.h(),9,0x181818,.6f);
-            c.sliced("editFrame",box.x(),box.y(),box.w(),box.h(),11,WHITE,.3f);
-            if(minecraft.level==null)c.centered(title(box.key()),box.centerX(),box.centerY(),15,true,BODY,box.w()-16);
+            HudPreview.hotbar(c,box,k,draft,selected);
             list.add(box);
             if(DetailArmor.automatic(draft.foreign.get(DetailArmor.ARMOR)))DetailArmor.draw(c,HotbarGroup.armor(box,k));
         }
@@ -213,12 +249,57 @@ final class LayoutScreen extends ClientScreen {
         }
         float cy=statusY();
         String status=saveError?UiLang.tr("layout.failed"):hot==3?(snap?UiLang.tr("layout.snap_off"):UiLang.tr("layout.snap_on")):
-            hot>=0&&!disabled(hot)?UiLang.tr(tips[hot]):selected==null?(draft.menu?UiLang.tr("layout.menu"):UiLang.tr("layout.edit")):title(selected)+"    "+amount(selected);
+            hot>=0&&!disabled(hot)?UiLang.tr(tips[hot]):selected==null?(draft.menu?UiLang.tr("layout.menu"):UiLang.tr("layout.layers")+"  "+boxes.size()):title(selected)+"    "+amount(selected);
+        status=c.fit(status,16,true,Math.min(430,w-80));
         float width=statusWidth=c.width(status,16,true)+58;
         c.sliced("hudBg",239-width/2,cy-18,width,36,9,0x161616,.94f);
-        c.icon("layout",239-width/2+21,cy,18,accent);
+        c.icon(draft.menu?"layout":"layers",239-width/2+21,cy,18,accent);
         c.text(status,239-width/2+39,cy,16,true,saveError?WARM:BODY);
         c.restore();
+    }
+    private boolean overStatus(float x,float y){
+        return !draft.menu&&Math.abs(x-left()-239)<=statusWidth/2&&Math.abs(y-top()-statusY())<=18;
+    }
+    private int rows(){return Math.min(boxes.size(),Math.clamp((int)((h-102)/ROW),1,12));}
+    private float listTop(){return (h-rows()*ROW-60)/2;}
+    private int rowAt(float x,float y){
+        if(Math.abs(x-w/2)>LIST_WIDTH/2-10)return -1;
+        int row=(int)Math.floor((y-listTop()-48)/ROW);
+        return row<0||row>=rows()?-1:firstLayer+row;
+    }
+    private void layerList(Canvas c,float mx,float my,int accent){
+        int rows=rows(),total=boxes.size();
+        firstLayer=Math.clamp(firstLayer,0,total-rows);
+        float x=(w-LIST_WIDTH)/2,y=listTop(),height=rows*ROW+60;
+        int hover=rowAt(mx,my);
+        c.line(0,0,w,h,0x000000,.48f);
+        c.sliced("hudBg",x,y,LIST_WIDTH,height,9,0x181818,.985f);
+        c.sliced("hudRim",x,y,LIST_WIDTH,height,9,WHITE,.16f);
+        c.icon("layers",x+24,y+24,19,accent);
+        c.text(UiLang.tr("layout.layers")+"  "+total,x+43,y+24,17,true,BODY);
+        c.icon("x",x+LIST_WIDTH-24,y+24,17,SUB);
+        if(hover>=0||Math.abs(mx-x-LIST_WIDTH+24)<16&&Math.abs(my-y-24)<16)c.g.requestCursor(CursorTypes.POINTING_HAND);
+        for(int i=0;i<rows;i++){
+            int index=i+firstLayer;
+            String key=boxes.get(index).key();
+            boolean active=key.equals(selected);
+            boolean thirdParty=HudPlaces.thirdParty(key);
+            var capture=thirdParty?HudPreview.captureState(key):null;
+            boolean sample=HudPlaces.external(key)&&!HudPlaces.live(key);
+            float cy=y+48+ROW*(i+.5f);
+            if(active||hover==index)c.sliced("dockButton",x+9,cy-16,LIST_WIDTH-18,32,12,active?accent:WHITE,active?.22f:.09f);
+            String tail=thirdParty?HudPreview.captureLabel(capture):sample?UiLang.tr("panel.preview"):amount(key);
+            float room=LIST_WIDTH-75-c.width(tail,14,false);
+            c.icon(active?"check":thirdParty?switch(capture){
+                case LIVE -> "eye";
+                case CAPTURED -> "saved";
+                case MEASURED -> "info";
+                case WAITING -> "clock";
+            }:sample?"layers":"layout",x+26,cy,17,active?accent:thirdParty&&capture==HudPreview.CaptureState.MEASURED?WARM:SUB);
+            c.bounded(title(key),x+44,cy,15,true,BODY,room);
+            c.right(tail,x+LIST_WIDTH-24,cy,14,false,thirdParty?(capture==HudPreview.CaptureState.MEASURED?WARM:accent):sample?accent:SUB);
+        }
+        if(total>rows)c.verticalRail(x+LIST_WIDTH-7,y+48+rows*ROW*firstLayer/(float)total,3,rows*rows*ROW/(float)total,WHITE,.5f);
     }
     private String amount(String key){
         int size=draft.percent(key);
@@ -241,7 +322,7 @@ final class LayoutScreen extends ClientScreen {
     private void undo(){
         if(undo.isEmpty())return;
         draft.restore(undo.removeLast());
-        dragging=false;guideX=guideY=-1;
+        dragging=false;grip=null;guideX=guideY=-1;
     }
     private static int next(String key,int old,int amount){
         int least=least(key),limit=limit(key);
@@ -257,6 +338,33 @@ final class LayoutScreen extends ClientScreen {
         float left=b.centerX()-bw/2,top=b.centerY()-bh/2;
         pin(resized,left,top,next);
     }
+    private void stretch(float x,float y){
+        var b=grip.start;
+        float edge=edge(selected);
+        float roomX=grip.sx<0?b.right()-edge:w-edge-b.x();
+        float roomY=grip.sy<0?b.bottom()-edge:h-edge-b.y();
+        float max=Math.max(1,Math.min(roomX/b.w(),roomY/b.h()));
+        float factor=Math.min(grip.factor(x,y),max);
+        boolean map=selected.equals(XaeroMap.KEY);
+        int size=next(selected,grip.size,map?XaeroMap.sizeDelta(grip.size,factor):Math.round(grip.size*(factor-1)));
+        if(size==draft.percent(selected))return;
+        if(size==grip.size){
+            draft.restore(undo.getLast());
+            return;
+        }
+        float bw=b.w()*size/grip.size,bh=b.h()*size/grip.size;
+        if(map)bw=bh=XaeroMap.side(size)/k;
+        while((bw>roomX+.01f||bh>roomY+.01f)&&size>grip.size){
+            size--;
+            if(map)bw=bh=XaeroMap.side(size)/k;
+            else{bw=b.w()*size/grip.size;bh=b.h()*size/grip.size;}
+        }
+        float left=grip.left(bw),top=grip.top(bh);
+        var resized=new Box(selected,left,top,bw,bh,0);
+        if(map)draft.foreign.put(selected,XaeroMap.at(left*k,top*k,XaeroMap.side(size),width,height,size));
+        else pin(resized,left,top,size);
+        dodge(resized,left,top);
+    }
     private void pin(Box b,float left,float top,int percent){
         if(OwnPlaces.KEYS.contains(b.key()))
             draft.foreign.computeIfPresent(b.key(),(key,at)->OwnPlaces.move(key,at,left,top,k,width,height,percent));
@@ -264,15 +372,22 @@ final class LayoutScreen extends ClientScreen {
     }
     /** Keep the toolbar off the element being edited. */
     private void dodge(Box b,float x,float y){
-        if(x+b.w()>left()-12&&x<left()+490){
-            if(y+b.h()>h-194)topDock=true;
-            else if(y<175)topDock=false;
+        dockShift=0;
+        float bottom=h-dockHeight();
+        boolean conflict=x+b.w()>left()-12&&x<left()+490&&y+b.h()>bottom-59&&y<bottom+(draft.menu?134:72);
+        topDock=false;
+        if(!conflict)return;
+        if(!draft.menu){
+            float shift=x+b.w()/2<w/2?x+b.w()+16-left():x-494-left();
+            if(Math.abs(shift)<=Math.min(150,w/2-260)){dockShift=shift;return;}
         }
+        topDock=y>143;
     }
     private void select(Box b){
         selected=b==null?null:b.key();
         // By default the hotbar and what is around it sit right under the toolbar.
-        if(b!=null&&edge(b.key())==0)dodge(b,b.x(),b.y());
+        if(b==null){topDock=false;dockShift=0;}
+        else dodge(b,b.x(),b.y());
     }
     private void move(float x,float y,boolean magnetic){
         Box b=find(selected);if(b==null)return;
@@ -282,7 +397,7 @@ final class LayoutScreen extends ClientScreen {
             float xx=x,yy=y,edge=edge(b.key());
             for(int n=-1;n<boxes.size();n++){
                 Box other=n<0?null:boxes.get(n);
-                if(other==b)continue;
+                if(other==b||other!=null&&!HudPreview.visible(other,draft,selected,width,height))continue;
                 float[] xs=n<0?new float[]{edge,w/2,w-edge}:new float[]{other.x(),other.centerX(),other.right()};
                 float[] ys=n<0?new float[]{edge,h/2,h-edge}:new float[]{other.y(),other.centerY(),other.bottom()};
                 for(int i=0;i<3;i++){
@@ -299,6 +414,17 @@ final class LayoutScreen extends ClientScreen {
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
         float x=(float)e.x()/k,y=(float)e.y()/k;
         if(dragging||pressed>=0)return true;
+        if(picking){
+            int row=rowAt(x,y);
+            if(row>=0&&row<boxes.size()&&e.button()==MOUSE_BUTTON_LEFT)select(boxes.get(row));
+            picking=false;
+            return true;
+        }
+        if(overStatus(x,y)&&e.button()==MOUSE_BUTTON_LEFT){
+            picking=true;
+            firstLayer=Math.clamp(boxes.indexOf(find(selected))-rows()/2,0,boxes.size()-rows());
+            return true;
+        }
         if(draft.menu&&e.button()==MOUSE_BUTTON_LEFT&&extras(x,y)>=0){
             menuAction(extras(x,y));return true;
         }
@@ -306,6 +432,9 @@ final class LayoutScreen extends ClientScreen {
             int i=button(x,y);
             if(i>=0&&!disabled(i)&&e.button()==MOUSE_BUTTON_LEFT)pressed=i;
             return true;
+        }
+        if(e.button()==MOUSE_BUTTON_LEFT&&(grip=handle(x,y))!=null){
+            remember();dragging=true;return true;
         }
         var b=hit(x,y);
         select(b);
@@ -319,8 +448,11 @@ final class LayoutScreen extends ClientScreen {
         return true;
     }
     @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy){
-        if(dragging&&e.button()==MOUSE_BUTTON_LEFT)
-            move((float)e.x()/k-offsetX,(float)e.y()/k-offsetY,snap&&!e.hasAltDown());
+        if(dragging&&e.button()==MOUSE_BUTTON_LEFT){
+            float x=(float)e.x()/k,y=(float)e.y()/k;
+            if(grip!=null)stretch(x,y);
+            else move(x-offsetX,y-offsetY,snap&&!e.hasAltDown());
+        }
         return true;
     }
     @Override public boolean mouseReleased(MouseButtonEvent e){
@@ -329,7 +461,7 @@ final class LayoutScreen extends ClientScreen {
             if(button((float)e.x()/k,(float)e.y()/k)==i&&!disabled(i))switch(i){
                 case 0->onClose();
                 case 1->undo();
-                case 2->{remember();draft.pins.clear();OwnPlaces.KEYS.forEach(draft::reset);draft.hidden.clear();selected=null;topDock=false;}
+                case 2->{remember();draft.pins.clear();OwnPlaces.KEYS.forEach(draft::reset);draft.hidden.clear();select(null);}
                 case 3->snap=!snap;
                 case 4,5->resize(find(selected),i==4?-5:5);
                 case 6->save();
@@ -338,11 +470,15 @@ final class LayoutScreen extends ClientScreen {
         }
         if(dragging&&e.button()==MOUSE_BUTTON_LEFT){
             if(!undo.isEmpty()&&undo.getLast().same(draft))undo.removeLast();
-            dragging=false;guideX=guideY=-1;
+            dragging=false;grip=null;guideX=guideY=-1;
         }
         return true;
     }
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy){
+        if(picking){
+            firstLayer=Math.clamp(firstLayer-(int)Math.signum(dy)*2,0,boxes.size()-rows());
+            return true;
+        }
         if(!dragging&&pressed<0&&dy!=0&&!overDock((float)x/k,(float)y/k)){
             var b=hit((float)x/k,(float)y/k);
             if(b!=null){selected=b.key();resize(b,dy>0?5:-5);}
@@ -351,6 +487,7 @@ final class LayoutScreen extends ClientScreen {
     }
     @Override public boolean keyPressed(KeyEvent e){
         int code=e.key();
+        if(picking){picking=false;if(code!=KEY_TAB)return true;}
         if(pressed>=0){if(code==KEY_ESCAPE)pressed=-1;return true;}
         if(code==KEY_ESCAPE){if(dragging)undo();else onClose();return true;}
         if(code==KEY_Z&&e.hasControlDown()){undo();return true;}

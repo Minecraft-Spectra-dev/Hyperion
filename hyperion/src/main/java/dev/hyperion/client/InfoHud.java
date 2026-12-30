@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -210,16 +211,30 @@ final class InfoHud {
                 if(!keys.contains(k)||!settings.enabled(k)||groups.containsKey(k))continue;
                 if(k.equals("effects")&&!settings.enabled("detailed"))continue;
                 if(!reveal&&Set.of("coordinates","facing","speed","biome").contains(k)||privacy&&k.equals("ping"))continue;
-                metric(k,HudSettings.icons[HudSettings.items.indexOf(t)],t.name(),UiLang.tr("panel.preview"),light);
+                switch(k){
+                    case "effects" -> groups.put(k,List.of(new Row(null,Hud.getMobEffectSprite(MobEffects.SPEED),
+                        MobEffects.SPEED.value().getDisplayName().getString()+" II","1:28",light)));
+                    case "durability" -> metric(k,"pick","1248","/ 1561",light);
+                    case "ping" -> metric(k,"signal","36","ms",light);
+                    case "sunset" -> metric(k,"sunset",UiLang.tr("hud.sunset"),"03:24",0xffc486);
+                    default -> metric(k,HudSettings.icons[HudSettings.items.indexOf(t)],t.name(),UiLang.tr("panel.preview"),light);
+                }
             }
             for(var t:Tools.items){
                 String k=t.key();
                 if(t.group()!=Tools.ASSIST||!keys.contains(k)||!settings.enabled(k)||groups.containsKey(k))continue;
                 if(k.equals("portal_coords")&&!reveal)continue;
-                metric(k,Tools.icon(t),t.name(),UiLang.tr("panel.preview"),k.endsWith("_warn")?WARM:light);
+                switch(k){
+                    case "health_warn" -> metric(k,"heart",UiLang.tr("hud.health_warn"),UiLang.format("hud.health",4),0xff818e);
+                    case "food_warn" -> metric(k,"food",UiLang.tr("hud.food_warn"),"6 / 20",0xffc276);
+                    case "air_warn" -> metric(k,"airWaves",UiLang.tr("hud.air_warn"),"20%",0x87dbff);
+                    case "held_count" -> metric(k,"boxes",Component.translatable("block.minecraft.torch").getString(),"×64",light);
+                    default -> metric(k,Tools.icon(t),t.name(),UiLang.tr("panel.preview"),light);
+                }
             }
-            if(settings.enabled("gear_warn")&&!groups.containsKey("gear_warn"))metric("gear_warn","shield",UiLang.tr("hud.gear"),UiLang.tr("panel.preview"),WARM);
-            if(settings.enabled("effect_warn")&&!groups.containsKey("effect_warn"))metric("effect_warn","bell",UiLang.tr("hud.expiring"),UiLang.tr("panel.preview"),0xffc276);
+            if(settings.enabled("gear_warn")&&!groups.containsKey("gear_warn"))metric("gear_warn","shield",UiLang.tr("hud.mainhand"),"8%",WARM);
+            if(settings.enabled("effect_warn")&&!groups.containsKey("effect_warn"))metric("effect_warn","bell",
+                UiLang.format("hud.ends",MobEffects.STRENGTH.value().getDisplayName().getString()+" I"),"0:08",0xffc276);
         }
     }
 
@@ -290,9 +305,15 @@ final class InfoHud {
         var blocks=new ArrayList<Block>();
         float global=settings.percent("hud_scale")*.01f;
         float stack=EDGE,alerts=current.pins.containsKey(HudPlaces.BOSS_BAR)?EDGE:Math.max(EDGE,bossBars(mc)/scale(mc));
+        if(editing){
+            float k=scale(mc);
+            if(!current.pins.containsKey(HudPlaces.BOSS_BAR))alerts=Math.max(alerts,21/k);
+            if(h*k>=300&&!current.pins.containsKey(VanillaHudElements.PLAYER_LIST.toString()))alerts=Math.max(alerts,56/k);
+        }
         float reserve=0;
         if(settings.enabled("effects")&&!settings.enabled("detailed")&&!effects.isEmpty()&&!current.pins.containsKey(HudPlaces.EFFECTS))
             reserve=(effects.stream().anyMatch(e->!e.getEffect().value().isBeneficial())?52:27)/scale(mc);
+        if(editing&&!current.pins.containsKey(HudPlaces.EFFECTS))reserve=Math.max(reserve,27/scale(mc));
         if(right)stack+=reserve;
         for(String key:keys){
             List<Row> rows=groups.get(key);

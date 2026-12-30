@@ -2,10 +2,12 @@ package dev.hyperion.client;
 
 import java.util.*;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.impl.client.rendering.hud.HudElementRegistryImpl;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.LoadingOverlay;
+import net.minecraft.client.renderer.state.gui.ScreenArea;
 import net.minecraft.resources.Identifier;
 import static dev.hyperion.client.HudLayout.*;
 
@@ -25,19 +27,49 @@ public final class HudPlaces {
         /** Tints and backdrops cover the screen and have no place of their own. */
         boolean covers(int width,int height){return w>=width*.95f&&h>=height*.95f;}
     }
-    private static final class Seen{Area area;long time;}
+    private static final class Seen{Area area;long frame;boolean resized;}
     /** What to undo after an element has been drawn. */
     public record Pass(String key,boolean moved,float x,float y,float zoom){}
     private static final Map<String,Seen> seen=new LinkedHashMap<>();
     private static int screenW,screenH;
+    private static long frame;
+    private static Object world;
+    private static Identifier bar;
+    private static final Set<Identifier> drawnBars=new HashSet<>();
+    private static boolean registryAvailable=true;
     /** Pictures in pictures, such as maps and models, ignore transforms. What draws them would be torn apart. */
     private static final Set<String> fixed=new HashSet<>();
     private static boolean measuring,picture;
     private static float left,top,right,bottom;
     private HudPlaces(){}
 
+    public static void frame(Minecraft mc){
+        frame++;
+        drawnBars.clear();
+        if(world!=mc.level||mc.gui.overlay() instanceof LoadingOverlay){
+            world=mc.level;
+            seen.clear();fixed.clear();HudSnapshot.clear();
+        }
+        var win=mc.getWindow();
+        int width=win.getGuiScaledWidth(),height=win.getGuiScaledHeight();
+        if(width==screenW&&height==screenH)return;
+        for(var entry:seen.values()){
+            var a=entry.area;
+            entry.area=new Area(a.x*(width-a.w)/Math.max(1,screenW-a.w),
+                a.y*(height-a.h)/Math.max(1,screenH-a.h),a.w,a.h);
+            entry.resized=true;
+        }
+        screenW=width;screenH=height;
+    }
+    static boolean barVisible(Identifier id){return drawnBars.contains(id);}
+
     /** Keys of these elements are identifiers, which none of our own keys look like. */
     static boolean external(String key){return key.indexOf(':')>=0;}
+    /** Vanilla HUD elements already have deliberately designed examples in the editor. */
+    static boolean thirdParty(String key){
+        var id=Identifier.tryParse(key);
+        return id!=null&&!id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE);
+    }
 
     /** Xaero's maps share one element and only part of it follows a transform, so moving it tears the map apart. */
     private static boolean excluded(Identifier layer){
@@ -51,19 +83,27 @@ public final class HudPlaces {
     }
     /** Null when there is nothing to undo. */
     public static Pass begin(Identifier root,Identifier layer,GuiGraphicsExtractor g){
-        if(HotbarGroup.owns(root,layer))return HotbarGroup.push(root,g)?new Pass(null,true,0,0,1):null;
-        if(measuring||HyperionClient.hud==null||excluded(layer))return null;
+        if(measuring||HyperionClient.hud==null)return null;
+        if(HotbarGroup.owns(root,layer)){
+            boolean moved=HotbarGroup.push(root,g);
+            if(HotbarGroup.editor()!=null&&root.equals(layer)){
+                measuring=true;bar=root;
+                return new Pass(null,moved,0,0,1);
+            }
+            return moved?new Pass(null,true,0,0,1):null;
+        }
+        if(excluded(layer))return null;
         int width=g.guiWidth(),height=g.guiHeight();
-        if(width!=screenW||height!=screenH){seen.clear();screenW=width;screenH=height;}
         String key=layer.toString();
         if(fixed.contains(key))return null;
         var editor=HotbarGroup.editor();
         var layout=editor==null?HyperionClient.hud.layout:editor.draft;
         var known=seen.get(key);
         measuring=true;picture=false;
+        HudSnapshot.begin();
         left=top=Float.MAX_VALUE;right=bottom=-Float.MAX_VALUE;
         // The size is one frame old. An element that has never been drawn starts where the game puts it.
-        if(!layout.pins.containsKey(key)||known==null||known.area.covers(width,height))return new Pass(key,false,0,0,1);
+        if(!layout.pins.containsKey(key)||known==null||known.resized||known.area.covers(width,height))return new Pass(key,false,0,0,1);
         var mc=Minecraft.getInstance();
         float k=scale(mc),pixel=mc.getWindow().getGuiScale();
         var pass=pass(key,box(layout,key,known.area,k,width,height),known.area,k,pixel);
@@ -80,13 +120,15 @@ public final class HudPlaces {
     public static void end(Pass pass,GuiGraphicsExtractor g){
         if(pass==null)return;
         if(pass.moved)g.pose().popMatrix();
-        if(pass.key==null)return;
         measuring=false;
+        if(pass.key==null){bar=null;return;}
         if(picture){fixed.add(pass.key);seen.remove(pass.key);return;}
         if(right<=left||bottom<=top)return;
         var entry=seen.computeIfAbsent(pass.key,x->new Seen());
         entry.area=settle(entry.area,pass,left,top,right,bottom);
-        entry.time=System.nanoTime();
+        entry.frame=frame;
+        entry.resized=false;
+        if(!entry.area.covers(screenW,screenH)&&!ShotPrivacy.hidesHud())HudSnapshot.finish(pass.key,pass,entry.area);
     }
     /** Back to where the element would be without us. Bounds are whole GUI pixels, so ignore what rounding alone can change. */
     static Area settle(Area old,Pass pass,float left,float top,float right,float bottom){
@@ -95,8 +137,12 @@ public final class HudPlaces {
     }
     public static void picture(){if(measuring)picture=true;}
     /** Called for everything else that is added to the frame. */
-    public static void measure(ScreenRectangle area){
-        if(!measuring||area==null||area.width()<=0||area.height()<=0)return;
+    public static void measure(ScreenArea draw){
+        if(!measuring)return;
+        var area=draw.bounds();
+        if(area==null||area.width()<=0||area.height()<=0)return;
+        if(bar!=null){drawnBars.add(bar);return;}
+        HudSnapshot.record(draw);
         left=Math.min(left,area.left());top=Math.min(top,area.top());
         right=Math.max(right,area.right());bottom=Math.max(bottom,area.bottom());
     }
@@ -104,20 +150,27 @@ public final class HudPlaces {
     static Box box(HudLayout layout,String key,Area area,float k,int width,int height){
         return layout.place(key,area.w/k,area.h/k,1,width/k,height/k,area.x/k,area.y/k);
     }
-    /** What has been on screen since the window got its size. Large elements first, so that small ones stay within reach. */
-    static List<Box> boxes(HudLayout layout,float k,int width,int height){
-        var list=new ArrayList<Box>();
-        if(width!=screenW||height!=screenH)return list;
-        seen.forEach((key,entry)->{
-            if(!entry.area.covers(width,height))list.add(box(layout,key,entry.area,k,width,height));
-        });
-        list.sort(Comparator.comparingDouble(b->-b.w()*b.h()));
-        return list;
+    /** Fabric keeps addFirst/addLast on the first and last vanilla roots too. */
+    static Set<String> registered(){
+        var keys=new LinkedHashSet<String>();
+        if(registryAvailable)try{
+            for(var root:HudElementRegistryImpl.ROOT_ELEMENTS.values())for(var layer:root.layers()){
+                var id=layer.id();
+                if(!layer.isRemoved()&&!excluded(id)&&!HotbarGroup.owns(root.id(),id))keys.add(id.toString());
+            }
+        }catch(LinkageError|RuntimeException e){
+            registryAvailable=false;HyperionClient.report(e);
+        }
+        if(!registryAvailable)keys.addAll(seen.keySet());
+        keys.removeAll(fixed);
+        keys.removeIf(key->seen.containsKey(key)&&seen.get(key).area.covers(screenW,screenH));
+        return keys;
     }
+    static Area measured(String key){var entry=seen.get(key);return entry==null?null:entry.area;}
     /** Whether the element itself is on screen now. */
     static boolean live(String key){
         var entry=seen.get(key);
-        return entry!=null&&System.nanoTime()-entry.time<250_000_000L;
+        return entry!=null&&entry.frame==frame;
     }
     static String title(String key){
         var id=Identifier.parse(key);

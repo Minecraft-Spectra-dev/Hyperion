@@ -100,6 +100,7 @@ final class XaeroMap {
     private static int gui(){return Minecraft.getInstance().getWindow().getGuiScale();}
     private static float ratio(Api a) throws ReflectiveOperationException {return (float)a.scale.invoke(null,a.config());}
     static int side(int size){return call(0,a->side(size,ratio(a),gui()));}
+    static int sizeDelta(int size,float factor){return Math.round((size+FRAME)*(factor-1));}
     /** As in Xaero's own module. */
     static int side(int size,float ratio,double gui){return (int)((size+FRAME)*ratio/gui);}
 

@@ -35,8 +35,12 @@ public final class HotbarGroup {
     /** The editor draws its own preview of these. */
     public static boolean hidden(Identifier layer){
         hooked=true;
+        var screen=editor();
+        if(screen==null)return false;
+        if(screen.selected!=null&&screen.selected.startsWith("minecraft:spectator_")&&
+                !screen.draft.pins.containsKey(screen.selected)&&ROOTS.contains(layer))return true;
         String key=DetailArmor.key(layer);
-        return key!=null&&editor() instanceof LayoutScreen screen&&screen.draft.foreign.containsKey(key);
+        return key!=null&&screen.draft.foreign.containsKey(key);
     }
     static boolean owns(Identifier root,Identifier layer){return ROOTS.contains(root)&&(root.equals(layer)||statusBar(layer));}
     /** For the elements above. Returns whether a matrix was pushed. */
