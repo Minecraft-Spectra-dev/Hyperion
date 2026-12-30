@@ -92,7 +92,7 @@ final class HudPreview {
             c.g.pose().scale(b.zoom()/k);
             c.sliced("hudBg",0,0,w,h,10,0x171a1c,.96f);
             c.sliced("hudRim",0,0,w,h,10,accent,.34f);
-            c.icon(waiting?"eyeHint":"info",27,h/2,19,accent);
+            c.icon(waiting?"clock":"info",27,h/2,19,accent);
             c.bounded(title(b.key()),45,22,14,true,Canvas.BODY,w-58);
             c.bounded(tr(waiting?"hyperion.layout.capture.waiting_detail":"hyperion.layout.capture.measured_detail"),
                 45,43,12,false,waiting?Canvas.SUB:Canvas.WARM,w-58);

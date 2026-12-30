@@ -163,6 +163,7 @@ public final class HudPlaces {
         }
         if(!registryAvailable)keys.addAll(seen.keySet());
         keys.removeAll(fixed);
+        if(HyperionClient.hud!=null&&!HyperionClient.hud.vanillaEffects(Minecraft.getInstance()))keys.remove(EFFECTS);
         keys.removeIf(key->seen.containsKey(key)&&seen.get(key).area.covers(screenW,screenH));
         return keys;
     }

@@ -30,6 +30,7 @@ public final class HudSnapshot {
         if(pending.size()>=COMMANDS){overflow=true;return;}
         int alpha=switch(draw){
             case BlitRenderState b -> b.color()>>>24;
+            case TiledBlitRenderState b -> b.color()>>>24;
             case ColoredRectangleRenderState r -> Math.max(r.col1()>>>24,r.col2()>>>24);
             case Text t -> t.hyperion$alpha();
             case GuiItemRenderState i -> 255;
@@ -58,8 +59,13 @@ public final class HudSnapshot {
         return view!=null&&(view.isClosed()||view.texture().isClosed());
     }
     private static boolean expired(HudSnapshot sample){
-        for(var state:sample.draws)if(state instanceof BlitRenderState b){
-            var tex=b.textureSetup();
+        for(var state:sample.draws){
+            var tex=switch(state){
+                case BlitRenderState b -> b.textureSetup();
+                case TiledBlitRenderState b -> b.textureSetup();
+                default -> null;
+            };
+            if(tex==null)continue;
             if(expired(tex.texure0())||expired(tex.texure1())||expired(tex.texure2()))return true;
         }
         return false;
@@ -83,6 +89,8 @@ public final class HudSnapshot {
             switch(state){
                 case BlitRenderState b -> gui.addGuiElement(new BlitRenderState(b.pipeline(),b.textureSetup(),
                     pose.mul(b.pose()),b.x0(),b.y0(),b.x1(),b.y1(),b.u0(),b.u1(),b.v0(),b.v1(),b.color(),clip(b.scissorArea(),transform)));
+                case TiledBlitRenderState b -> gui.addGuiElement(new TiledBlitRenderState(b.pipeline(),b.textureSetup(),
+                    pose.mul(b.pose()),b.tileWidth(),b.tileHeight(),b.x0(),b.y0(),b.x1(),b.y1(),b.u0(),b.u1(),b.v0(),b.v1(),b.color(),clip(b.scissorArea(),transform)));
                 case ColoredRectangleRenderState r -> gui.addGuiElement(new ColoredRectangleRenderState(r.pipeline(),
                     r.textureSetup(),pose.mul(r.pose()),r.x0(),r.y0(),r.x1(),r.y1(),r.col1(),r.col2(),clip(r.scissorArea(),transform)));
                 case GuiTextRenderState t -> gui.addText(((Text)(Object)t).hyperion$copy(pose.mul(t.pose),clip(t.scissor,transform)));
