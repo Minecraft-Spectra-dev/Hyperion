@@ -2,7 +2,7 @@
 
 > [!note]
 >
-> Last Modified in [`e78e35e`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/e78e35e1d832abaa136d4ff1dce1708b9b679d24)
+> Last Modified in [`d9f2f33`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/d9f2f33f1ae1a5a341e9981e3523c20095622141)
 
 本版为 HUD 和 Jade 增加了框体编辑器。26.4.x 玩家还可以在 VoxLumen 侧栏管理运行库、导入导出预设和调整颜色。升级可沿用原有偏好、收藏和按键。
 
