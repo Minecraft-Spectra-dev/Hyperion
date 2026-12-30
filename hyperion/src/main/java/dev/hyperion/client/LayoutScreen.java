@@ -207,6 +207,7 @@ final class LayoutScreen extends ClientScreen {
             if(key.equals(XaeroMap.KEY))list.addFirst(box);
             else{
                 if(key.equals(JadePlace.KEY))JadePlace.draw(c,box,(JadePlace.Place)placement,k);
+                else if(key.equals(MiniHudPlace.KEY))MiniHudPlace.draw(c,(MiniHudPlace.Place)placement,k);
                 else DetailArmor.draw(c,box);
                 list.add(box);
             }
@@ -314,6 +315,7 @@ final class LayoutScreen extends ClientScreen {
         if(draft.menu)return HomeMenu.label(key);
         if(key.equals(XaeroMap.KEY))return UiLang.tr("option.xaerominimap");
         if(key.equals(JadePlace.KEY))return UiLang.tr("option.jade");
+        if(key.equals(MiniHudPlace.KEY))return "MiniHUD";
         if(key.equals(HotbarGroup.KEY)||DetailArmor.KEYS.contains(key))return UiLang.tr("layout."+key);
         if(HudPlaces.external(key))return HudPlaces.title(key);
         for(var t:HudSettings.items)if(t.key().equals(key))return t.name();
@@ -340,6 +342,10 @@ final class LayoutScreen extends ClientScreen {
         remember();
         // Its place holds for any size.
         if(draft.foreign.get(b.key()) instanceof JadePlace.Place place){
+            draft.foreign.put(b.key(),place.sized(next));
+            return;
+        }
+        if(draft.foreign.get(b.key()) instanceof MiniHudPlace.Place place){
             draft.foreign.put(b.key(),place.sized(next));
             return;
         }
