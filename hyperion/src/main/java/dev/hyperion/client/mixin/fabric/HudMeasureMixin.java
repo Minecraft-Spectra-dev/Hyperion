@@ -15,7 +15,7 @@ abstract class HudMeasureMixin {
     @Inject(method="addText",require=0,at=@At("HEAD"))
     private void hyperion$text(GuiTextRenderState state,CallbackInfo callback){HudPlaces.measure(state.bounds());}
     @Inject(method="addPicturesInPictureState",require=0,at=@At("HEAD"))
-    private void hyperion$picture(PictureInPictureRenderState state,CallbackInfo callback){HudPlaces.measure(state.bounds());}
+    private void hyperion$picture(PictureInPictureRenderState state,CallbackInfo callback){HudPlaces.picture();}
     @Inject(method="addGuiElement",require=0,at=@At("HEAD"))
     private void hyperion$element(GuiElementRenderState state,CallbackInfo callback){HudPlaces.measure(state.bounds());}
 }

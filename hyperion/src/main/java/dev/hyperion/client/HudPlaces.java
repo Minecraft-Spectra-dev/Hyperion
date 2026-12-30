@@ -30,7 +30,9 @@ public final class HudPlaces {
     public record Pass(String key,boolean moved,float x,float y,float zoom){}
     private static final Map<String,Seen> seen=new LinkedHashMap<>();
     private static int screenW,screenH;
-    private static boolean measuring;
+    /** Pictures in pictures, such as maps and models, ignore transforms. What draws them would be torn apart. */
+    private static final Set<String> fixed=new HashSet<>();
+    private static boolean measuring,picture;
     private static float left,top,right,bottom;
     private HudPlaces(){}
 
@@ -39,7 +41,8 @@ public final class HudPlaces {
 
     /** Xaero's maps share one element and only part of it follows a transform, so moving it tears the map apart. */
     private static boolean excluded(Identifier layer){
-        return EXCLUDED.contains(layer)||layer.getNamespace().startsWith("xaero");
+        // Waypoints follow the world.
+        return EXCLUDED.contains(layer)||layer.getNamespace().startsWith("xaero")||layer.getPath().contains("waypoint");
     }
     /** Whether a saved place may be used. Those of excluded elements are dropped with the next save. */
     static boolean allowed(String key){
@@ -53,10 +56,11 @@ public final class HudPlaces {
         int width=g.guiWidth(),height=g.guiHeight();
         if(width!=screenW||height!=screenH){seen.clear();screenW=width;screenH=height;}
         String key=layer.toString();
+        if(fixed.contains(key))return null;
         var editor=HotbarGroup.editor();
         var layout=editor==null?HyperionClient.hud.layout:editor.draft;
         var known=seen.get(key);
-        measuring=true;
+        measuring=true;picture=false;
         left=top=Float.MAX_VALUE;right=bottom=-Float.MAX_VALUE;
         // The size is one frame old. An element that has never been drawn starts where the game puts it.
         if(!layout.pins.containsKey(key)||known==null||known.area.covers(width,height))return new Pass(key,false,0,0,1);
@@ -78,6 +82,7 @@ public final class HudPlaces {
         if(pass.moved)g.pose().popMatrix();
         if(pass.key==null)return;
         measuring=false;
+        if(picture){fixed.add(pass.key);seen.remove(pass.key);return;}
         if(right<=left||bottom<=top)return;
         var entry=seen.computeIfAbsent(pass.key,x->new Seen());
         entry.area=settle(entry.area,pass,left,top,right,bottom);
@@ -88,7 +93,8 @@ public final class HudPlaces {
         var area=new Area((left-pass.x)/pass.zoom,(top-pass.y)/pass.zoom,(right-left)/pass.zoom,(bottom-top)/pass.zoom);
         return old!=null&&pass.moved&&area.near(old,1+1/pass.zoom)?old:area;
     }
-    /** Called for everything that is added to the frame. */
+    public static void picture(){if(measuring)picture=true;}
+    /** Called for everything else that is added to the frame. */
     public static void measure(ScreenRectangle area){
         if(!measuring||area==null||area.width()<=0||area.height()<=0)return;
         left=Math.min(left,area.left());top=Math.min(top,area.top());
