@@ -11,6 +11,8 @@
 ![Fabric](https://img.shields.io/badge/Loader-Fabric-B49259?style=flat&labelColor=273346)
 [![LGPL 3.0](https://img.shields.io/badge/License-LGPL--3.0-7662B5?style=flat&labelColor=273346)](LICENSE)
 
+[English](README.en.md)
+
 **交流群** 1077956280 · [版本记录](https://github.com/Minecraft-Spectra-dev/Hyperion/releases) · [反馈问题](https://github.com/Minecraft-Spectra-dev/Hyperion/issues)
 
 Hyperion 是一款 Fabric 客户端模组。用 **F8** 或标题屏幕、暂停菜单中的「选项」打开面板，调整 HUD 布局、文字、主菜单和游戏辅助功能。升级后沿用已有按键和收藏。
