@@ -1,0 +1,38 @@
+name: Last Modified
+
+on:
+  push:
+    paths:
+      - '**.[mM][dD]'
+      - '.github/workflows/last-modified.yml'
+      - '.github/scripts/last_modified.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: last-modified-${{ github.ref }}
+
+jobs:
+  update:
+    # 只在上游的默认分支运行，避免 fork 与上游的历史分叉。
+    if: github.ref_name == github.event.repository.default_branch && !github.event.repository.fork
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Update notes
+        run: python3 .github/scripts/last_modified.py
+
+      # 使用 GITHUB_TOKEN 推送的提交不会再次触发工作流。
+      - name: Commit and push
+        run: |
+          git diff --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am 'docs: 更新 Markdown 的最后改动标记'
+          git push
