@@ -17,9 +17,6 @@
 
 Hyperion is a client-side Fabric mod. Press **F8**, or choose **Options** on the title screen or in the pause menu, to open its panel and adjust the HUD layout, text, main menu and game assists. Your key bindings and favorites are kept when you update.
 
-> [!NOTE]
-> The detailed documentation linked from this page is currently available in Chinese only.
-
 ## Quick start
 
 You need Java 25, Fabric Loader 0.19.5 or later, and the Fabric API build for your version of Minecraft. Close the game, put the **one JAR** that matches your version in the `mods` folder of your client instance, and disable any older version of Hyperion. Nothing needs to be installed on the server.
@@ -33,11 +30,11 @@ You need Java 25, Fabric Loader 0.19.5 or later, and the Fabric API build for yo
 
 | Feature | Where to find it | What it does |
 | --- | --- | --- |
-| [VoxLumen sidebar](hyperion/README.md#voxlumen-侧栏) · 26.4.x only | Mods → VoxLumen ray tracing | Manage libraries, import or export settings, and adjust colors with gradient sliders at the side of the screen |
-| [HUD and Jade appearance](hyperion/README.md#常驻信息框与-jade) | HUD → Style | Adjust the background color, corner radius, border, opacity and shadow. Jade can match the HUD or be styled separately |
-| [Extended FPS](hyperion/README.md#设置速查) | HUD → Basics | See the average frame rate, 1% low and 0.1% low of the last 60 seconds below the FPS counter |
-| [Title screen music](hyperion/README.md#标题屏幕背景音乐) | Interface → Layout | Choose in-game tracks or drop in local music, and set the interval between tracks |
-| [Screenshot privacy](hyperion/README.md#提醒与隐私) | HUD → Basics | Turn on both **Privacy mode** and **Only in screenshots** to keep seeing the HUD during normal play |
+| [VoxLumen sidebar](hyperion/README.en.md#voxlumen-sidebar) · 26.4.x only | Mods → VoxLumen ray tracing | Manage libraries, import or export settings, and adjust colors with gradient sliders at the side of the screen |
+| [HUD and Jade appearance](hyperion/README.en.md#hud-frames-and-jade) | HUD → Style | Adjust the background color, corner radius, border, opacity and shadow. Jade can match the HUD or be styled separately |
+| [Extended FPS](hyperion/README.en.md#settings-reference) | HUD → Basics | See the average frame rate, 1% low and 0.1% low of the last 60 seconds below the FPS counter |
+| [Title screen music](hyperion/README.en.md#title-screen-music) | Interface → Layout | Choose in-game tracks or drop in local music, and set the interval between tracks |
+| [Screenshot privacy](hyperion/README.en.md#alerts-and-privacy) | HUD → Basics | Turn on both **Privacy mode** and **Only in screenshots** to keep seeing the HUD during normal play |
 
 ### FFmpeg is recommended
 
@@ -52,7 +49,7 @@ On Windows, you can install it with the following command. **Restart your launch
 winget install --id Gyan.FFmpeg.Essentials -e
 ```
 
-If `ffmpeg -version` prints a version number, the installation was successful. For a portable copy or a custom location, see [Setting the FFmpeg path](hyperion/README.md#ffmpeg).
+If `ffmpeg -version` prints a version number, the installation was successful. For a portable copy or a custom location, see [Setting the FFmpeg path](hyperion/README.en.md#ffmpeg).
 
 ## Features by page
 
@@ -68,7 +65,7 @@ If `ffmpeg -version` prints a version number, the installation was successful. F
 
 Optional integrations also include Xaero’s Minimap, Xaero’s World Map, JEI, Jade and Super Resolution. Install the ones you want separately. Hyperion does not bundle other mods or modify their JARs.
 
-[Full settings and compatibility guide (Chinese)](hyperion/README.md)
+[Full settings and compatibility guide](hyperion/README.en.md)
 
 ## Building from source
 
@@ -86,7 +83,7 @@ The built mod is placed in `hyperion/build/`. You can also pass `-Instance` and 
 
 ## Privacy
 
-Hyperion stores its preferences locally in `config/hyperion.properties`. Online lyrics are off by default. When they are on and neither the player nor your local files have matching lyrics, Hyperion sends the song title and artist to LRCLIB. The track length is only used for matching on your computer. These requests are disabled while privacy mode hides information at all times. **Only in screenshots** does not disable online matching. See [Network and privacy](hyperion/README.md#网络与隐私) for details.
+Hyperion stores its preferences locally in `config/hyperion.properties`. Online lyrics are off by default. When they are on and neither the player nor your local files have matching lyrics, Hyperion sends the song title and artist to LRCLIB. The track length is only used for matching on your computer. These requests are disabled while privacy mode hides information at all times. **Only in screenshots** does not disable online matching. See [Network and privacy](hyperion/README.en.md#network-and-privacy) for details.
 
 ## License
 

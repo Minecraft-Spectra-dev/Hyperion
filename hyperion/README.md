@@ -4,6 +4,8 @@
 >
 > Last Modified in [`d9f2f33`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/d9f2f33f1ae1a5a341e9981e3523c20095622141)
 
+[English](README.en.md)
+
 本版为 HUD 和 Jade 增加了框体编辑器。26.4.x 玩家还可以在 VoxLumen 侧栏管理运行库、导入导出预设和调整颜色。升级可沿用原有偏好、收藏和按键。
 
 适配 Minecraft 26.3 和 26.4.x，使用 Java 25、Fabric Loader 与对应游戏版本的 Fabric API。仅在客户端安装。游戏中用已绑定的面板键打开「我的收藏」，也可以点击标题屏幕或暂停菜单的「选项」进入 Hyperion。首次安装的面板键为 F8，已有实例沿用自己的绑定。两个游戏版本使用不同的 JAR，详见[下载表](../README.md#快速开始)。
