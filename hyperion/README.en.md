@@ -189,7 +189,7 @@ Hyperion does not include the libraries. VoxLumen is responsible for hardware su
 | **Apply** or Ctrl + S | Save the changes on all pages through VoxLumen |
 | **Cancel** or Esc | Undo the preview and go back. Pressing Esc while dragging cancels the drag first |
 
-In a world, supported parameters can be previewed after you change an option or release a slider. Capacities that can only be adjusted from the main menu show a lock mark. To open the native settings, apply or cancel the draft first. If the interface cannot be read, you are returned to the native page automatically. Developers can refer to the [menu integration notes (Chinese)](../docs/VoxLumen.md).
+In a world, supported parameters can be previewed after you change an option or release a slider. Capacities that can only be adjusted from the main menu show a lock mark. To open the native settings, apply or cancel the draft first. If the interface cannot be read, you are returned to the native page automatically. Developers can refer to the [menu integration notes](../docs/VoxLumen.en.md).
 
 ## Settings reference
 
