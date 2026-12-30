@@ -2,7 +2,7 @@
 
 > [!note]
 >
-> Last Modified in [`65858c5`](https://github.com/Minecraft-Spectra-dev/Hyperion/65858c527a5d6f7fe3026573670fd9ae65d84e50)
+> Last Modified in [`65858c5`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/65858c527a5d6f7fe3026573670fd9ae65d84e50)
 
 ![Hyperion · Minecraft 界面自定义模组](docs/Hyperion-06-Landscape.png)
 
