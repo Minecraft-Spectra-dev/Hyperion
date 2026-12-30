@@ -25,6 +25,10 @@ function Get-MavenPath([string]$Name){
     $file=(@($artifact,$version)+@($classifier | Where-Object {$_})) -join '-'
     "$($group.Replace('.','/'))/$artifact/$version/$file.jar"
 }
+# 读取 Maven 仓库提供的 SHA-1。
+function Get-MavenSha1([string]$Url){
+    (Invoke-RestMethod "$Url.sha1" -MaximumRetryCount 4 -RetryIntervalSec 3).Trim()
+}
 
 New-Item -ItemType Directory -Path $Root -Force | Out-Null
 $Root=(Get-Item -LiteralPath $Root).FullName
@@ -49,13 +53,16 @@ $files=@(
     }
     foreach($l in $fabric.libraries){
         $path=Get-MavenPath $l.name
-        [pscustomobject]@{Url="$($l.url ?? $maven)$path";Path=$path;Sha1=$l.sha1}
+        $url="$($l.url ?? $maven)$path"
+        # Fabric 的清单没有提供 Fabric Loader 的 SHA-1。
+        [pscustomobject]@{Url=$url;Path=$path;Sha1=$l.sha1 ?? (Get-MavenSha1 $url)}
     }
 )
+$missing=@($files | Where-Object {!$_.Sha1})
+if($missing){throw "Missing checksum: $($missing.Path -join ', ')"}
 foreach($f in $files){Save-File $f.Url "$Root/libraries/$($f.Path)" $f.Sha1}
 
 $api=Get-MavenPath "net.fabricmc.fabric-api:fabric-api:$FabricApi"
-$sha1=(Invoke-RestMethod "$maven$api.sha1" -MaximumRetryCount 4 -RetryIntervalSec 3).Trim()
-Save-File "$maven$api" "$instance/mods/fabric-api-$FabricApi.jar" $sha1
+Save-File "$maven$api" "$instance/mods/fabric-api-$FabricApi.jar" (Get-MavenSha1 "$maven$api")
 
 Write-Output "Prepared $instance with $($files.Count) libraries"
