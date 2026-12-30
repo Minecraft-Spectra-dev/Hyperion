@@ -3,6 +3,7 @@ package dev.hyperion.client;
 import java.util.*;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Items;
@@ -207,7 +208,8 @@ final class HudPreview {
                 sprite(c,"hud/hotbar_selection",-1,36,24,23);
                 int x=3;
                 for(var item:List.of(Items.DIAMOND_SWORD,Items.DIAMOND_PICKAXE,Items.BOW,Items.GOLDEN_APPLE,Items.TORCH)){
-                    c.g.fakeItem(item.getDefaultInstance(),x,40);
+                    // Items have no components until the first world since the game started.
+                    if(BuiltInRegistries.ITEM.wrapAsHolder(item).areComponentsBound())c.g.fakeItem(item.getDefaultInstance(),x,40);
                     x+=20;
                 }
             }
