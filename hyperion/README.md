@@ -168,6 +168,7 @@ Windows 上优先使用本机 Segoe UI Emoji 绘制彩色表情，使用 Nirmala
 | `unsupported version` | 已安装，但版本不在支持范围内。Hyperion 仍会尝试联动 |
 | `injected` | 注入成功 |
 | `injection failed` | 注入失败，后面是原因 |
+| `integration unavailable` | 已安装，但这个版本没有联动所需的类，不是故障 |
 
 要查看详细原因，请退出游戏，在 `config/hyperion.properties` 中加一行 `debug=true`，再启动游戏。报告保存在 `logs/hyperion/<启动时间>/`，其中 `summary.txt` 是总览，每项失败另有一个文件，包含缺少的类、方法或注入点，以及堆栈。
 

@@ -24,7 +24,9 @@ import org.slf4j.*;
 public final class Diagnostics {
     private enum State {
         FAILED("应用时出错","error"),TARGET("目标类不存在","class not found"),METHOD("目标方法不存在","method not found"),
-        POINT("找不到注入点","injection point not found"),WAITING("目标类尚未加载","waiting"),APPLIED("已注入","injected"),
+        POINT("找不到注入点","injection point not found"),
+        MISSING("此版本没有目标类","target not in this version"),
+        WAITING("目标类尚未加载","waiting"),APPLIED("已注入","injected"),
         SKIPPED("主动停用","skipped"),ABSENT("未安装对应模组","not found");
         final String text,english;
         State(String text,String english){this.text=text;this.english=english;}
@@ -167,7 +169,7 @@ public final class Diagnostics {
             for(var other:similar(entry.mod,target))detail.append("  同名的类：").append(other).append('\n');
         }
         entry.done.addAll(missing);
-        problem(entry,State.TARGET,String.join(", ",missing),detail.toString(),null);
+        problem(entry,entry.mod.isEmpty()?State.TARGET:State.MISSING,String.join(", ",missing),detail.toString(),null);
     }
     private static boolean exists(String type){
         return Diagnostics.class.getClassLoader().getResource(type.replace('.','/')+".class")!=null;
@@ -198,7 +200,7 @@ public final class Diagnostics {
         boolean changed=false;
         for(var entry:entries.values()){
             if(!entry.targets.contains(type)||entry.state==State.SKIPPED||entry.state==State.FAILED
-                ||entry.state==State.ABSENT||!entry.done.add(type))continue;
+                ||entry.state==State.ABSENT||entry.state==State.MISSING||!entry.done.add(type))continue;
             changed=true;
             if(entry.accessor&&entry.hooks.isEmpty()&&!node.interfaces.contains(entry.name.replace('.','/'))&&!merged(node,entry.name)){
                 problem(entry,State.FAILED,type,"接口没有加到目标类上\n",null);continue;
@@ -279,7 +281,7 @@ public final class Diagnostics {
         if(error==null)error=new IllegalStateException(state.text+"："+subject);
         var file=write(entry.shortName(),state.text+"："+subject,"Mixin："+entry.name+"\n"+mod(entry.mod)+detail,error);
         entry.note+=(entry.note.isEmpty()?"":"；")+subject+(file==null?"":"（"+file+"）");
-        warn("injection failed: {}, {}: {}{}",entry.shortName(),state.english,subject,
+        warn("{}: {}, {}: {}{}",state.problem()?"injection failed":"integration unavailable",entry.shortName(),state.english,subject,
             folder==null?". Set debug=true in config/hyperion.properties for details":"");
     }
 
