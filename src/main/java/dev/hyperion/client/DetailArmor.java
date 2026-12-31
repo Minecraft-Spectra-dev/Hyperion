@@ -32,7 +32,9 @@ final class DetailArmor {
     //#endif
     /** The mod's own editor goes up to 300%. */
     static final int LIMIT=300;
-    private static boolean unavailable=!FabricLoader.getInstance().isModLoaded("detailabreconst");
+    private static final boolean installed=FabricLoader.getInstance().isModLoaded("detailabreconst");
+    private static boolean unavailable=!installed;
+    private static boolean outdated;
     private static Api api;
     private DetailArmor(){}
 
@@ -86,11 +88,19 @@ final class DetailArmor {
             if(api==null)api=Api.load();
             return action.run(api);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError e){
-            unavailable=true;HyperionClient.report(e);
+            unavailable=true;
+            // Before Detail Armor Bar 5.5 there are no placements to reach, with or without EclipseUI.
+            if(api==null&&installed&&e instanceof ReflectiveOperationException)outdated=true;
+            else HyperionClient.report(e);
             return fallback;
         }
     }
 
+    /** Installed, but too old to place its HUD: Detail Armor Bar 5.5 and EclipseUI brought that. */
+    static boolean outdated(){
+        if(installed&&!unavailable)placements();
+        return outdated;
+    }
     /** Which of ours an element of the HUD is, or null. */
     //#if MC>=1_21_11
     static String key(Identifier layer){
