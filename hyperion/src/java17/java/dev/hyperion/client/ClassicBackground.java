@@ -30,7 +30,7 @@ public final class ClassicBackground {
         try{
             if(blur==null){
                 blur=new PostChain(mc.getTextureManager(),mc.getResourceManager(),target,
-                    new ResourceLocation("shaders/post/blur.json"));
+                    new ResourceLocation("hyperion","shaders/post/menu_blur.json"));
             }
             if(width!=target.width||height!=target.height){
                 width=target.width;height=target.height;

@@ -78,6 +78,9 @@ Copy-Item "$PSScriptRoot\src\main\resources\*" -Destination $out -Recurse -Force
 if([version]$target -lt [version]'1.21.2'){
     Copy-Item "$PSScriptRoot/src/softalpha/resources/*" -Destination $out -Recurse -Force
 }
+if([version]$target -lt [version]'1.20.5'){
+    Copy-Item "$PSScriptRoot/src/java17/resources/*" -Destination $out -Recurse -Force
+}
 $mod=Get-Content -Raw -LiteralPath "$out/fabric.mod.json" | ConvertFrom-Json
 if($target -match '^(26\.1(\.|$)|1\.)'){
     $mixins="$out/hyperion.client.mixins.json"
