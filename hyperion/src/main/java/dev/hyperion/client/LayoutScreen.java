@@ -111,7 +111,10 @@ final class LayoutScreen extends ClientScreen {
     private Box hit(float x,float y){
         Box active=find(selected);
         if(active!=null&&active.hit(x,y))return active;
-        for(var box:boxes.reversed())if(box.hit(x,y)&&HudPreview.visible(box,draft,selected,width,height))return box;
+        for(int i=boxes.size()-1;i>=0;i--){
+            var box=boxes.get(i);
+            if(box.hit(x,y)&&HudPreview.visible(box,draft,selected,width,height))return box;
+        }
         return null;
     }
     private float handleX(Box b,int sign){return Math.clamp(sign<0?b.x()-4:b.right()+4,5,w-5);}
@@ -149,8 +152,10 @@ final class LayoutScreen extends ClientScreen {
                 var list=external(c);
                 list.addAll(hud.paint(minecraft,c,w,h,draft,true,selected));
                 boxes=list;
-                if(selected!=null&&HudPlaces.external(selected)&&find(selected) instanceof Box b)
-                    HudPreview.draw(c,b,k,true);
+                if(selected!=null&&HudPlaces.external(selected)){
+                    var selectedBox=find(selected);
+                    if(selectedBox!=null)HudPreview.draw(c,selectedBox,k,true);
+                }
             }
             if(selected!=null&&find(selected)==null)selected=null;
             var hover=dragging||overDock(x,y)||pressed>=0?null:hit(x,y);
@@ -194,17 +199,11 @@ final class LayoutScreen extends ClientScreen {
     /** Elements that the game and other mods draw. Those that are on screen show through from below this one. */
     private List<Box> external(Canvas c){
         var list=HudPreview.layers(c,draft,k,width,height,selected);
-        if(HotbarGroup.available(minecraft)){
-            var box=HotbarGroup.box(draft,k,width,height);
-            HudPreview.hotbar(c,box,k,draft,selected);
-            list.add(box);
-            if(DetailArmor.automatic(draft.foreign.get(DetailArmor.ARMOR)))DetailArmor.draw(c,HotbarGroup.armor(box,k));
-        }
         draft.foreign.forEach((key,placement)->{
             var box=OwnPlaces.box(key,placement,k,width,height);
             if(box==null)return;
             // The frame of the map has been drawn already. Everything else stays within reach above it.
-            if(key.equals(XaeroMap.KEY))list.addFirst(box);
+            if(key.equals(XaeroMap.KEY))list.add(0,box);
             else{DetailArmor.draw(c,box);list.add(box);}
         });
         return list;
@@ -309,7 +308,7 @@ final class LayoutScreen extends ClientScreen {
     private String title(String key){
         if(draft.menu)return HomeMenu.label(key);
         if(key.equals(XaeroMap.KEY))return UiLang.tr("option.xaerominimap");
-        if(key.equals(HotbarGroup.KEY)||DetailArmor.KEYS.contains(key))return UiLang.tr("layout."+key);
+        if(key.equals(HudPlaces.HOTBAR_KEY)||DetailArmor.KEYS.contains(key))return UiLang.tr("layout."+key);
         if(HudPlaces.external(key))return HudPlaces.title(key);
         for(var t:HudSettings.items)if(t.key().equals(key))return t.name();
         return Tools.find(key).name();

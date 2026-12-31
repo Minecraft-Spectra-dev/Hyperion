@@ -14,6 +14,10 @@ import static dev.hyperion.client.HudLayout.*;
 /** Places every element of the HUD, from the game or from a mod, unless it is excluded here. Nobody reports a size,
  *  so it is measured from what an element draws. Without a saved position, nothing is touched. Render thread only. */
 public final class HudPlaces {
+    static final String HOTBAR_KEY="hotbar";
+    static List<String> savedKeys(List<String> keys){
+        return java.util.stream.Stream.concat(keys.stream(),java.util.stream.Stream.of(HOTBAR_KEY)).toList();
+    }
     /** Full-screen effects, the crosshair, our own widgets, and the chat, whose links are clicked where the game draws them. */
     private static final Set<Identifier> EXCLUDED=Set.of(VanillaHudElements.MISC_OVERLAYS,VanillaHudElements.CROSSHAIR,
         VanillaHudElements.SLEEP,VanillaHudElements.CHAT,ShotPrivacy.OWN,DetailArmor.LAYER);

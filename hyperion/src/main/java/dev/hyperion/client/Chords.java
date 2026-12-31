@@ -23,6 +23,7 @@ public final class Chords {
         return ((bits&1)==0?"":"Ctrl+")+((bits&2)==0?"":"Shift+")+((bits&4)==0?"":"Alt+")+((bits&8)==0?"":"Super+");
     }
     public static int required(KeyMapping k){return bindings.getOrDefault(k,0);}
+    public static boolean hasVariants(InputConstants.Key key){return !claimed.isEmpty()&&claimed.containsKey(key.getName());}
     private static void rebuild(){
         claimed.clear();
         bindings.forEach((key,bits)->claimed.merge(key.saveString(),1<<bits,(a,b)->a|b));

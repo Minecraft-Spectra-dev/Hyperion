@@ -30,13 +30,14 @@ function Get-HyperionGame {
     $loader=Get-Content -Raw -LiteralPath "$folder/$($folder.Name).json" | ConvertFrom-Json
     # PCL can either inherit a vanilla profile or merge it into the Fabric instance.
     $meta=$loader
+    $supported='^(26\.(1(\.[12])?|2|3|4(\.\d+)?)|1\.(20(\.[1-6])?|21(\.([1-9]|1[01]))?))$'
     if ($loader.inheritsFrom) {
         $base=$loader.inheritsFrom
-        if ($base -notmatch '^26\.(3|4(\.\d+)?)$') { throw "Unsupported parent version: $base" }
+        if ($base -notmatch $supported) { throw "Unsupported parent version: $base" }
         $meta=Get-Content -Raw -LiteralPath "$versions/$base/$base.json" | ConvertFrom-Json
     }
     $version=$meta.clientVersion ?? $meta.id
-    if ($version -notmatch '^26\.(3|4(\.\d+)?)$') { throw "Unsupported Minecraft version: $version" }
+    if ($version -notmatch $supported) { throw "Unsupported Minecraft version: $version" }
     $jarId=$loader.jar ?? $loader.inheritsFrom ?? $folder.Name
     if ($jarId -ne $folder.Name -and $jarId -ne $version) { throw "Unsupported client JAR: $jarId" }
     $jar=Join-Path $versions "$jarId/$jarId.jar"
@@ -44,7 +45,7 @@ function Get-HyperionGame {
     $loaderLib=@($loader.libraries.name | Where-Object { $_ -like 'net.fabricmc:fabric-loader:*' })
     if ($loaderLib.Count -ne 1) { throw 'Expected one Fabric Loader library in the instance manifest.' }
     $api=@(Get-ChildItem -LiteralPath "$folder/mods" -File -Filter 'fabric-api-*.jar' |
-        Where-Object { $_.Name -match '^fabric-api-\d.*\+26\.\d+(\.\d+)?\.jar$' })
+        Where-Object { $_.Name -match '^fabric-api-\d.*\+(26\.\d+(\.\d+)?|1\.2[01](\.\d+)?)\.jar$' })
     $apiMatchesGame = $false
     if ($api.Count -eq 1) {
         $apiMatchesGame = $api[0].Name.EndsWith("+$version.jar") -or

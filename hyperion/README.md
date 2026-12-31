@@ -1,12 +1,14 @@
-# Hyperion 0.2.0-beta.5
+# Hyperion 客户端指南
 
 > [!note]
 >
-> Last Modified in [`d9f2f33`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/d9f2f33f1ae1a5a341e9981e3523c20095622141)
+> Last Modified in [`70a0785`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/70a07855cf8a57fd15c5185bcd14a1adf09863ee)
 
-本版为 HUD 和 Jade 增加了框体编辑器。26.4.x 玩家还可以在 VoxLumen 侧栏管理运行库、导入导出预设和调整颜色。升级可沿用原有偏好、收藏和按键。
+Hyperion 0.2.0-beta.6 为 1.20、1.21、26.1 系列以及 26.2 增加 Fabric 客户端支持，并为 HUD 和 Jade 增加框体编辑器与被动预览。26.3 和 26.4.x 仍有独立构建，26.4.x 玩家可在 VoxLumen 侧栏管理运行库、导入导出预设和调整颜色。升级可保留偏好、收藏和按键。
 
-适配 Minecraft 26.3 和 26.4.x，使用 Java 25、Fabric Loader 与对应游戏版本的 Fabric API。仅在客户端安装。游戏中用已绑定的面板键打开「我的收藏」，也可以点击标题屏幕或暂停菜单的「选项」进入 Hyperion。首次安装的面板键为 F8，已有实例沿用自己的绑定。两个游戏版本使用不同的 JAR，详见[下载表](../README.md#快速开始)。
+按[下载与兼容性](../README.md#下载与兼容性)选择 JAR、Java 和 Fabric Loader，并安装对应游戏版本的 Fabric API。[实测依赖表](../docs/Compatibility.md)列出了各个游戏版本的测试组合。仅在客户端安装。游戏中按 F8 打开「我的收藏」，也可以点击标题屏幕或暂停菜单的「选项」进入 Hyperion。已有实例沿用自己的绑定。
+
+1.20 至 1.21.8 使用旧版按键接口。快捷键页列出游戏公开的按键映射，原版写死的 F3 组合不会出现在列表里。1.20 至 1.21.5 可以编辑 Hyperion 组件，无法接管 Fabric 图层和原版快捷栏。使用隐私截图时，这些版本会临时隐藏整个 HUD，下一帧恢复先前的显示状态。
 
 ## 更新后先看这里
 
@@ -74,11 +76,15 @@ Hyperion 按以下顺序查找，路径须指向可执行文件本身：
 
 ## 全局现代文字
 
-本版内置适配 Minecraft 26.3 和 26.4.x 的 **Modern Text Engine**。移植自 ModernUI-MC 提交 `4724428a0be612accbc596025e2620ab3e6522fb`，使用 ModernUI Core 3.13.0 的排版相关源码。无需另装 Modern UI。Hyperion 负责游戏接口、FreeType 字形图集与提交绘制。没有打包 Modern UI 的其他界面或上游 GPU 渲染器。
+各版本均内置 **Modern Text Engine**。移植自 ModernUI-MC 提交 `4724428a0be612accbc596025e2620ab3e6522fb`，使用 ModernUI Core 3.13.0 的排版相关源码。无需另装 Modern UI。Hyperion 负责游戏接口、FreeType 字形图集与提交绘制。没有打包 Modern UI 的其他界面或上游 GPU 渲染器。
+
+1.20 和 1.21 系列启动时若检测到独立的 Modern UI，Hyperion 会让出全局文字和阴影控制。此时在 Modern UI 中调整游戏内文字，Hyperion 面板仍保留自己的文字渲染。
+
+**1.20 至 1.20.4** 的游戏运行库没有提供 LWJGL FreeType。内置 Modern Text Engine 仍负责排版，字形使用 Java 17 绘制。此路径不提供原生 FreeType 微调和 SDF，表情能否显示及颜色取决于本机字体与 Java 的支持。
 
 文字布局按线程缓存，按字数与条目数限制容量。固定宽度数字在内置字体可用时复用布局，保留每个数字实际字形和样式。用户导入的字体始终按原字距排版。HUD 和面板只上传图集中发生变化的区域，较大改动可切回整页上传。切换字体、排版选项或重载语言资源时，相关缓存随之更新。
 
-许可、上游位置和修改说明在 JAR 的 `META-INF/licenses/modern-text-engine/`。[本版发布页](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/tag/v0.2.0-beta.5) 的「Source code (zip)」和「Source code (tar.gz)」均含完整适配源码与重建脚本，下载其中一份即可。移植库保留 LGPL-3.0-or-later 许可。请在分发时将匹配的源码包和许可说明一并提供。
+许可、上游位置和修改说明在 JAR 的 `META-INF/licenses/modern-text-engine/`。已发布版本的对应源码和构建脚本可在[发布记录](https://github.com/Minecraft-Spectra-dev/Hyperion/releases)的同名版本中找到。移植库保留 LGPL-3.0-or-later 许可。请在分发时将匹配的源码和许可说明一并提供。
 
 「界面外观 → 文字」提供三个开关和两个高级设置页。已有配置中的「现代文本渲染」偏好仍生效。旧「原版菜单文字」收藏会指向「全局游戏文字」。
 
@@ -262,7 +268,7 @@ Hyperion 不包含运行库。VoxLumen 负责硬件支持、下载源、文件�
 | 右键、退格 | 将选中组件恢复到默认位置和比例 |
 | 回车或保存 | 写入布局，按 Esc 退出可放弃本次草稿 |
 
-编辑器读取 Fabric 注册的 HUD 图层。即使组件尚未显示，或打开设置后自动隐藏，也可以从图层列表或用 Tab 选中，移动、缩放并保存。旁观菜单和试玩计时等低频预览在选中时展开。界面空间较小时，可以从列表调出玩家列表、标题与副标题。
+从 Minecraft 1.21.6 起，编辑器会读取 Fabric 注册的 HUD 图层。即使组件尚未显示，或打开设置后自动隐藏，也可以从图层列表或用 Tab 选中，移动、缩放并保存。旁观菜单和试玩计时等低频预览在选中时展开。界面空间较小时，可以从列表调出玩家列表、标题与副标题。
 
 暂时隐藏的组件优先重绘本次游戏中记录的文字、物品、贴图和进度条。预览仅缓存在内存中，切换世界时清空，失效贴图会自动淘汰，隐私截图会略过编辑器。原版组件使用游戏贴图和示例数据。第三方图层不会用猜测的样式冒充真实界面。尚未在游戏中绘制过时，选中后会显示「等待采集」提示；让该内容在正常游戏画面中出现一次，Hyperion 就会自动记录可支持的文字、物品、贴图和进度条。无需重复调用其他模组的绘制回调。若组件使用了不支持缓存的自定义绘制，列表会标为「仅测尺寸」，仍可按实测边界移动和缩放，但无法显示外观快照。部分状态栏、Boss 栏或提示只会在特定情境出现，可以先回到游戏触发一次，再打开编辑器。
 
@@ -270,7 +276,7 @@ Hyperion 不包含运行库。VoxLumen 负责硬件支持、下载源、文件�
 
 安装 Xaero 的小地图后，可以在编辑器里移动和缩放小地图。编辑期间地图由占位框代替，保存后位置和大小写入 Xaero 自己的配置。大小沿用 Xaero 的数值，没有调整过时为自动，右键恢复为左上角和自动大小。服务器指定了地图大小时不能缩放。
 
-快捷栏、血量、护甲、饥饿、氧气、坐骑血量、经验条和手持物品名在编辑器中是一个整体，一起移动和缩放。AppleSkin 的提示，以及通过 Fabric 状态条接口叠放在上面的模组内容会一起移动。副手格画在边框外侧，贴边摆放时可能超出屏幕。没有移动过时完全沿用原版位置。
+从 Minecraft 1.21.6 起，快捷栏、血量、护甲、饥饿、氧气、坐骑血量、经验条和手持物品名在编辑器中是一个整体，一起移动和缩放。1.21.8 及以上版本还会让通过 Fabric 状态条高度接口叠放的模组内容随快捷栏移动。副手格画在边框外侧，贴边摆放时可能超出屏幕。没有移动过时完全沿用原版位置。
 
 安装 Detail Armor Bar Reconstructed 后，护甲条默认跟随快捷栏。在该模组的编辑器里把护甲条固定到其他位置后，它不再跟随，可以在 Hyperion 的编辑器里单独移动和缩放，右键可让它重新跟随快捷栏。开启它的耐久 HUD 后同样可以编辑。两者保存时都写入该模组自己的配置。
 
@@ -322,7 +328,7 @@ Hyperion 不包含运行库。VoxLumen 负责硬件支持、下载源、文件�
 - 「界面外观 → 地图」可分别关闭小地图和世界地图的样式并恢复 Xaero 原始外观。地图数据和路径点仍由 Xaero 管理。
 - Ctrl+F 或斜杠搜索，右键还原单个设置。重置页面需要确认，布局与收藏独立保留。
 - 本地偏好存放于 `config/hyperion.properties`。按键由 Minecraft 自身保存。
-- 请先退出游戏并备份旧文件，再将与游戏版本匹配的 `+mc26.3.jar` 或 `+mc26.4.jar` 放入当前实例的 `mods` 文件夹。升级时停用旧版，仅保留一个启用的 Hyperion。
+- 请先退出游戏并备份旧文件，再将与游戏版本匹配的 JAR 放入当前实例的 `mods` 文件夹。升级时停用旧版，仅保留一个启用的 Hyperion。
 
 ## 接入其他模组的设置
 
@@ -344,6 +350,10 @@ Hyperion 不保存这些值，也不直接改写其他模组的配置文件。�
 模组图标和游戏内通知沿用 HYPERION 字标的斜切横杠 H。图标、文字标志和界面图集共用 `tools/wordmark.svg`。更新标志时先运行 `node tools/brand.cjs`，再运行 `python tools/paint.py`。仅重新生成字库不会覆盖模组图标。
 
 在源码包中的项目目录使用 PowerShell 7 运行 `./build.ps1`。使用 `-Instance` 指定与当前 PCL 版本目录结构相同的 Fabric 实例，使用 `-Jdk` 指定 JDK 25。构建读取本机游戏和 Fabric 依赖，输出至 build 目录。JNA 使用游戏自带版本。
+
+脚本按游戏清单选择源码目录，先加载 `src/main`，再由 `sources.ps1` 选择对应版本的实现。26.1 系列共用一份产物，26.4.x 系列共用另一份。1.20、1.21 系列按完整版本号单独构建，`classic.ps1` 处理 1.20 旧接口。1.20 至 1.20.4 生成 Java 17 字节码，1.20.5 至 1.21.11 生成 Java 21 字节码，26.x 使用 Java 25。
+
+构建 1.20、1.21 系列时，`legacy.ps1` 与 `tools/LegacyMappings.java` 将 Mojang 客户端符号和 Fabric intermediary 映射合并，使用 Tiny Remapper 转换编译依赖和成品。首次运行可能需要联网获取 Mojang 映射、Mapping IO、Tiny Remapper 和 ASM。缓存位于 `build/mappings/`，映射、游戏类和 Fabric API 不会打入成品。
 
 字体、贴图与图标已随源码提供。修改素材时才需要 Python、Pillow、NumPy、fontTools、Noto Sans SC 可变字体、Node、lucide-static 与 @resvg/resvg-js。字体与图标授权见 src/main/resources/assets/hyperion/ui。
 
