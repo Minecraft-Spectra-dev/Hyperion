@@ -228,7 +228,10 @@ public final class HudPlaces {
         if(!registryAvailable)keys.addAll(seen.keySet());
         keys.removeAll(fixed);
         if(HyperionClient.hud!=null&&!HyperionClient.hud.vanillaEffects(Minecraft.getInstance()))keys.remove(EFFECTS);
-        keys.removeAll(wide);
+        keys.removeIf(key->{
+            var entry=seen.get(key);
+            return entry==null?wide.contains(key):entry.area.covers(screenW,screenH);
+        });
         // By default its gauges are in every corner. Wait for the real size, as only some of them may be on.
         keys.removeIf(key->key.startsWith("elytrahud3:")&&!seen.containsKey(key));
         return keys;
