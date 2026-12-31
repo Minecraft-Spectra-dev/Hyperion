@@ -266,7 +266,7 @@ Play music after entering a world. When a Windows player exposes a media session
 
 The editor reads the HUD layers registered with Fabric. Even if a widget has not been shown yet, or hides itself automatically once settings are open, you can select it from the layer list or with Tab, then move, scale and save it. Infrequent previews such as the spectator menu and the demo timer expand when selected. When screen space is small, you can call up the player list and the title and subtitle from the list.
 
-Temporarily hidden widgets are redrawn preferably from the text, items, textures and progress bars recorded during this game session. Previews are cached only in memory and cleared when you switch worlds, stale textures are evicted automatically, and privacy screenshots skip the editor. Vanilla widgets use game textures and sample data. Third-party layers are not passed off as the real interface with guessed styles. If one has not yet been drawn in the game, selecting it shows a **Waiting** hint; let the content appear once on the normal game screen and Hyperion automatically records the supported text, items, textures and progress bars. There is no need to call other mods’ drawing callbacks again. If a widget uses custom drawing that cannot be cached, the list marks it **Size only**; you can still move and scale it by its measured bounds, but no snapshot of its appearance can be shown. Some status bars, boss bars or hints appear only in particular situations; you can go back to the game, trigger one once, and then open the editor.
+Temporarily hidden widgets are redrawn preferably from the text, items, textures and progress bars recorded during this game session. Previews are cached only in memory and cleared when you switch worlds, stale textures are evicted automatically, and privacy screenshots skip the editor. Vanilla widgets use game textures and sample data. Third-party layers are not passed off as the real interface with guessed styles. [Examples that mods provide for the layout editor](#adding-huds-from-other-mods) are shown until the real content is captured. If a layer has no example and has not yet been drawn in the game, selecting it shows a **Waiting** hint; let the content appear once on the normal game screen and Hyperion automatically records the supported text, items, textures and progress bars. There is no need to call other mods’ drawing callbacks again. If a widget uses custom drawing that cannot be cached, the list marks it **Size only**; you can still move and scale it by its measured bounds, but no snapshot of its appearance can be shown. Some status bars, boss bars or hints appear only in particular situations; you can go back to the game, trigger one once, and then open the editor.
 
 The following are not taken over: the crosshair, full-screen effects such as the pumpkin overlay, the sleep overlay, the chat box (after moving it, link click positions would no longer line up), and waypoints that move with the world. Elements containing picture-in-picture content such as maps and entity models are detected and skipped automatically, because this kind of picture does not follow the offset and would come apart when moved. The gauges of ElytraHud3 are spread around the screen by default and cannot be moved as a whole; when only some gauges are turned on, they appear in the editor only after you have flown once. Apart from the mods that are specifically adapted, HUDs not drawn through the Fabric interface are not in the editor either.
 
@@ -344,6 +344,27 @@ public final class MySettings implements HyperionSettings {
 ```
 
 Hyperion does not store these values, nor does it rewrite other mods’ config files directly. Reading, writing and saving to disk are all done by the functions the mod provides.
+
+### Adding HUDs from other mods
+
+Mods that show content on screen can provide a preview for the layout editor. Widgets registered with Fabric’s `HudElementRegistry` can already be moved and scaled, but until one has appeared in the game once, the editor does not know its position, size or appearance. Declare the client entrypoint `hyperion:hud` in `fabric.mod.json` and implement `dev.hyperion.api.HyperionHud` to let players preview and adjust the widget before it first appears. Use one entrypoint per widget, with the same `id` it is registered with.
+
+```java
+public final class MyHud implements HyperionHud {
+    @Override public Identifier id() { return Identifier.fromNamespaceAndPath("mymod", "status"); }
+    @Override public String title() { return "Status"; }
+    @Override public int width() { return 90; }
+    @Override public int height() { return 30; }
+    @Override public int x(int screenWidth) { return 10; }
+    @Override public int y(int screenHeight) { return screenHeight - 80; }
+    @Override public void preview(GuiGraphicsExtractor graphics) {
+        graphics.fill(0, 0, 90, 30, 0xff204060);
+        graphics.text(Minecraft.getInstance().font, "Example", 6, 11, -1);
+    }
+}
+```
+
+`x` and `y` are the default position, and all values are in pixels after GUI scaling. The preview is drawn from `0, 0`; use fixed example content. Once the widget has appeared, the editor switches to its measured position and size and the captured image, and keeps using the example if the image cannot be captured. If an example throws an error, only that example is disabled and other widgets are not affected. Examples are also shown in **Privacy mode**, so do not draw the player’s real information. Hyperion stores the position and scale and does not write them to the mod’s config. Only Hyperion reads this entrypoint, so the class is not loaded when Hyperion is not installed.
 
 ## Building
 
