@@ -2,7 +2,7 @@
 
 > [!note]
 >
-> Last Modified in [`7ad6c97`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/7ad6c97d35c0946bb3fcc6d407d6fba73a31b928)
+> Last Modified in [`0950d8d`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/0950d8d989ca9a128ecebe889f58615cc2c16d2c)
 
 Hyperion 0.2.0-beta.6 为 1.20、1.21、26.1 系列以及 26.2 增加 Fabric 客户端支持，并为 HUD 和 Jade 增加框体编辑器与被动预览。26.4.x 玩家可在 VoxLumen 侧栏管理运行库、导入导出预设和调整颜色。升级可保留偏好、收藏和按键。
 

@@ -2,7 +2,7 @@
 
 > [!note]
 >
-> Last Modified in [`27440e5`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/27440e55e0b93bf1c0a0de7b6ee6058daceb90fe)
+> Last Modified in [`0950d8d`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/0950d8d989ca9a128ecebe889f58615cc2c16d2c)
 
 [![Hyperion 0.2.0-beta.6](https://img.shields.io/badge/Hyperion-0.2.0--beta.6-4576D8?style=flat&labelColor=273346)](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/tag/v0.2.0-beta.6)
 ![Minecraft 1.20 至 1.21.11、26.1 至 26.4.x](https://img.shields.io/badge/Minecraft-1.20--1.21.11%20%7C%2026.1--26.4.x-36865D?style=flat&labelColor=273346)
