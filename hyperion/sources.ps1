@@ -37,7 +37,7 @@ function Get-HyperionSources {
     }
     if($immediate){
         # The immediate renderer predates Fabric's HUD layer registry.
-        foreach($name in 'HudSnapshot','HotbarGroup','mixin/fabric/HudMeasureMixin','mixin/fabric/HudElementMixin'){
+        foreach($name in 'HudSnapshot','HudSamples','HotbarGroup','mixin/fabric/HudMeasureMixin','mixin/fabric/HudElementMixin'){
             $sources.Remove("dev/hyperion/client/$name.java")
         }
     }
