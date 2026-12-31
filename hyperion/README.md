@@ -332,6 +332,8 @@ Hyperion 不包含运行库。VoxLumen 负责硬件支持、下载源、文件�
 
 ## 接入其他模组的设置
 
+这里是两种常用接口的简要用法。全部接口、参数要求和各版本的差异见[公开接口文档](../docs/API.md)。
+
 其他模组可以把自己的设置放进「模组设置」页。在 `fabric.mod.json` 声明客户端入口点 `hyperion:settings`，实现 `dev.hyperion.api.HyperionSettings`，返回 `HyperionSetting.toggle`、`slider` 或 `choice` 创建的设置。
 
 ```java
@@ -347,7 +349,7 @@ Hyperion 不保存这些值，也不直接改写其他模组的配置文件。�
 
 ### 接入其他模组的 HUD
 
-在屏幕上显示内容的模组，可以为布局编辑器提供预览。用 Fabric 的 `HudElementRegistry` 注册的组件本来就能移动和缩放，但在游戏中显示过一次之前，编辑器不知道它的位置、大小和外观。在 `fabric.mod.json` 声明客户端入口点 `hyperion:hud`，实现 `dev.hyperion.api.HyperionHud`，即可在显示之前预览和调整。每个组件使用一个入口点，`id` 与注册时一致。
+从 Minecraft 1.21.6 起，在屏幕上显示内容的模组可以为布局编辑器提供预览。用 Fabric 的 `HudElementRegistry` 注册的组件本来就能移动和缩放，但在游戏中显示过一次之前，编辑器不知道它的位置、大小和外观。在 `fabric.mod.json` 声明客户端入口点 `hyperion:hud`，实现 `dev.hyperion.api.HyperionHud`，即可在显示之前预览和调整。每个组件使用一个入口点，`id` 与注册时一致。
 
 ```java
 public final class MyHud implements HyperionHud {
