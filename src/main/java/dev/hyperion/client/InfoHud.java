@@ -598,6 +598,10 @@ final class InfoHud {
             //$$ LegacyPose.of(g).popMatrix();
             //#endif
             ModernText.flush();
+            //#if MC<1_21_06
+            // Finish before another mod, such as Xaero's Minimap, draws with its own matrix.
+            //$$ g.flush();
+            //#endif
         }
     }
 }
