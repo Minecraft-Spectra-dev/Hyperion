@@ -13,9 +13,11 @@
 *.webp binary
 *.ttf  binary
 *.mp4  binary
+*.jar  binary
+gradlew.bat text eol=crlf
 
 # Preserve the exact bytes that go into the distributable mod.
 # Keep these below the generic rules: the last match wins.
-hyperion/src/main/resources/** -text whitespace=cr-at-eol
-hyperion/src/main/resources/assets/hyperion/ui/OFL.txt -whitespace
-hyperion/src/main/java/dev/hyperion/vendor/** linguist-vendored
+src/main/resources/** -text whitespace=cr-at-eol
+src/main/resources/assets/hyperion/ui/OFL.txt -whitespace
+src/main/java/dev/hyperion/vendor/** linguist-vendored

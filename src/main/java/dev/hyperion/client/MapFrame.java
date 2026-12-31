@@ -1,0 +1,188 @@
+package dev.hyperion.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+//#if MC>=26_03_00
+import com.mojang.renderpearl.api.textures.*;
+//#else
+//$$ import com.mojang.blaze3d.textures.*;
+//#endif
+import net.minecraft.client.gui.Font;
+//#if MC>=26_01_00
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//#else
+//$$ import net.minecraft.client.gui.GuiGraphics;
+//#endif
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+//#if MC>=26_01_00
+import net.minecraft.client.renderer.state.gui.*;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
+//#else
+//$$ import net.minecraft.client.gui.render.state.*;
+//$$ import net.minecraft.client.gui.render.state.pip.PictureInPictureRenderState;
+//#endif
+import net.minecraft.network.chat.Component;
+//#if MC>=1_21_11
+import org.joml.Matrix3x2fc;
+//#else
+//$$ import org.joml.Matrix3x2f;
+//#endif
+import static dev.hyperion.client.Canvas.*;
+
+/** Composite the original PiP texture, keeping map coordinates and marker positions untouched. */
+public final class MapFrame {
+    private static final int SEGMENTS=24, COUNT=4*(SEGMENTS+1);
+    private static final float[] DX=new float[COUNT],DY=new float[COUNT];
+    private static boolean circle;
+    static {
+        for(int i=0;i<COUNT;i++){
+            double angle=(i/(SEGMENTS+1)-1+i%(SEGMENTS+1)/(double)SEGMENTS)*Math.PI/2;
+            DX[i]=(float)Math.cos(angle);DY[i]=(float)Math.sin(angle);
+        }
+    }
+    private MapFrame(){}
+    public static void circle(boolean rounded){circle=rounded;}
+    static int drawn;
+    public static boolean composite(PictureInPictureRenderState state,GuiRenderState gui,GpuTextureView view){
+        if(!XaeroHud.mini()||view==null||!state.getClass().getName().startsWith("xaero.hud.minimap.render.MinimapPipRenderState"))return false;
+        int width=state.x1()-state.x0(),height=state.y1()-state.y0();
+        float unit=XaeroHud.unit(),half=XaeroHud.size()*.5f-8*unit;
+        if(half<6||unit<=0||width<2*half||height<2*half)return false;
+        float radius=circle?half:Math.clamp(half*.14f,3f*unit,11f*unit);
+        //#if MC>=1_21_11
+        var sample=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        var surface=TextureSetup.singleTexture(view,sample);
+        //#else
+
+        //$$ var surface=TextureSetup.singleTexture(view);
+        //#endif
+        var a=HyperionClient.preferences;
+        //#if MC>=1_21_11
+        var map=new Surface(state.pose(),state.scissorArea(),state.bounds(),state.x0()+width*.5f,state.y0()+height*.5f,
+        //#else
+        //$$ var map=new Surface(new Matrix3x2f(state.pose()),state.scissorArea(),state.bounds(),state.x0()+width*.5f,state.y0()+height*.5f,
+        //#endif
+            width,height,half,radius,unit,a.hue().rgb,a.enabled("glass"),surface);
+        //#if MC>=26_01_00
+        gui.addGlyphToCurrentLayer(map);
+        gui.addGlyphToCurrentLayer(new Outline(map));
+        //#else
+        //$$ gui.submitGlyphToCurrentLayer(map);
+        //$$ gui.submitGlyphToCurrentLayer(new Outline(map));
+        //#endif
+        drawn++;
+        return true;
+    }
+    //#if MC>=1_21_11
+    private record Surface(Matrix3x2fc pose,ScreenRectangle scissorArea,ScreenRectangle bounds,float x,float y,
+    //#else
+    //$$ private record Surface(Matrix3x2f pose,ScreenRectangle scissorArea,ScreenRectangle bounds,float x,float y,
+    //#endif
+            int w,int h,float half,float radius,float unit,int tint,boolean glass,TextureSetup textureSetup) implements GuiDraw.Premultiplied {
+
+        float vx(int i,float pad){
+            return (i/(SEGMENTS+1)<2?1:-1)*(half-radius)+DX[i]*(radius+pad);
+        }
+        float vy(int i,float pad){
+            int quadrant=i/(SEGMENTS+1);
+            return (quadrant==0||quadrant==3?-1:1)*(half-radius)+DY[i]*(radius+pad);
+        }
+        //#if MC>=1_21_09
+        void point(VertexConsumer out,float dx,float dy){
+            out.addVertexWith2DPose(pose,x+dx,y+dy).setUv(.5f+dx/w,.5f-dy/h).setColor(-1);
+        //#else
+        //$$ void point(VertexConsumer out,float depth,float dx,float dy){
+            //$$ out.addVertexWith2DPose(pose,x+dx,y+dy,depth).setUv(.5f+dx/w,.5f-dy/h).setColor(-1);
+        //#endif
+        }
+        //#if MC>=1_21_09
+        @Override public void buildVertices(VertexConsumer out){
+        //#else
+        //$$ @Override public void buildVertices(VertexConsumer out,float depth){
+        //#endif
+            for(int i=0;i<COUNT;i++){
+                int j=(i+1)%COUNT;
+                //#if MC>=1_21_09
+                point(out,vx(i,0),vy(i,0));point(out,0,0);point(out,0,0);point(out,vx(j,0),vy(j,0));
+                //#else
+                //$$ point(out,depth,vx(i,0),vy(i,0));point(out,depth,0,0);point(out,depth,0,0);point(out,depth,vx(j,0),vy(j,0));
+                //#endif
+            }
+        }
+    }
+    private record Outline(Surface map) implements GuiDraw.Solid {
+
+        @Override public TextureSetup textureSetup(){return TextureSetup.noTexture();}
+        @Override public ScreenRectangle scissorArea(){return map.scissorArea;}
+        @Override public ScreenRectangle bounds(){return map.bounds;}
+        //#if MC>=1_21_09
+        @Override public void buildVertices(VertexConsumer out){
+        //#else
+        //$$ @Override public void buildVertices(VertexConsumer out,float depth){
+        //#endif
+            int accent=blend(map.tint,WHITE,map.glass?.38f:.28f);
+            //#if MC>=1_21_09
+            band(out,3.5f,1.85f,0x00101010,0x7e101010);
+            band(out,1.85f,.97f,0xf3161616,0xe31b1b1b);
+            band(out,.97f,.31f,0xea000000|accent,0xdf000000|accent);
+            band(out,.31f,-.42f,0xed151515,0xaa151515);
+            band(out,-.42f,-.92f,0x78151515,0x00151515);
+            //#else
+            //$$ band(out,depth,3.5f,1.85f,0x00101010,0x7e101010);
+            //$$ band(out,depth,1.85f,.97f,0xf3161616,0xe31b1b1b);
+            //$$ band(out,depth,.97f,.31f,0xea000000|accent,0xdf000000|accent);
+            //$$ band(out,depth,.31f,-.42f,0xed151515,0xaa151515);
+            //$$ band(out,depth,-.42f,-.92f,0x78151515,0x00151515);
+            //#endif
+        }
+        //#if MC>=1_21_09
+        private void band(VertexConsumer out,float outer,float inner,int a,int b){
+        //#else
+        //$$ private void band(VertexConsumer out,float depth,float outer,float inner,int a,int b){
+        //#endif
+            for(int i=0;i<COUNT;i++){
+                int j=(i+1)%COUNT;
+                //#if MC>=1_21_09
+                point(out,i,outer,a);point(out,i,inner,b);point(out,j,inner,b);point(out,j,outer,a);
+                //#else
+                //$$ point(out,depth,i,outer,a);point(out,depth,i,inner,b);point(out,depth,j,inner,b);point(out,depth,j,outer,a);
+                //#endif
+            }
+        }
+        //#if MC>=1_21_09
+        private void point(VertexConsumer out,int i,float d,int color){
+        //#else
+        //$$ private void point(VertexConsumer out,float depth,int i,float d,int color){
+        //#endif
+            float pad=d*map.unit;
+            //#if MC>=1_21_09
+            out.addVertexWith2DPose(map.pose,map.x+map.vx(i,pad),map.y+map.vy(i,pad)).setColor(color);
+            //#else
+            //$$ out.addVertexWith2DPose(map.pose,map.x+map.vx(i,pad),map.y+map.vy(i,pad),depth).setColor(color);
+            //#endif
+        }
+    }
+    //#if MC>=26_01_00
+    public static void info(GuiGraphicsExtractor g,Font font,Component label,int x,int y,int color){
+    //#else
+    //$$ public static void info(GuiGraphics g,Font font,Component label,int x,int y,int color){
+    //#endif
+        var a=HyperionClient.preferences;
+        var c=new Canvas(g,font);
+        int width=font.width(label);
+        c.translate(x+width*.5f,y+4f);
+        try{
+            g.pose().scale(.25f);
+            float w=width*3.52f+24;
+            c.sliced("mapTile",-w/2,-19,w,38,11,0x131313,a.enabled("glass")?.73f:.85f);
+            c.sliced("mapEdge",-w/2,-19,w,38,11,a.hue().rgb,.60f);
+            g.pose().scale(3.52f);
+            //#if MC>=26_01_00
+            g.text(font,label,-width/2,-4,color,false);
+            //#else
+            //$$ g.drawString(font,label,-width/2,-4,color,false);
+            //#endif
+        }finally{c.restore();}
+    }
+}

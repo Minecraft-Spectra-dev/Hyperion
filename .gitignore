@@ -22,8 +22,9 @@ build/
 out/
 compat/
 .java/
-!/hyperion/src/mc26.4/resources/assets/hyperion/compat/
+!/versions/26.4/src/main/resources/assets/hyperion/compat/
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
 *.jar.disabled
 *.class
 *.exe
@@ -65,8 +66,8 @@ hyperion.properties*
 *.otf
 *.ttc
 *.ttf
-!/hyperion/src/main/resources/assets/hyperion/ui/book.ttf
-!/hyperion/src/main/resources/assets/hyperion/ui/semibold.ttf
+!/src/main/resources/assets/hyperion/ui/book.ttf
+!/src/main/resources/assets/hyperion/ui/semibold.ttf
 
 # Local verification harness and screenshots
 local-build*

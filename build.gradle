@@ -1,0 +1,88 @@
+import com.replaymod.gradle.preprocess.CommentPreprocessor
+import com.replaymod.gradle.preprocess.Keywords
+
+plugins {
+    id 'base'
+    id 'com.replaymod.preprocess' version '2441400cbf' apply false
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+}
+
+allprojects {
+    version = mod_version
+    group = maven_group
+}
+
+subprojects {
+    if (name == 'fabricWrapper') return
+    def parts = name.tokenize('.').collect { it.toInteger() }
+    def code = parts[0] * 10000 + parts[1] * 100 + (parts.size() == 3 ? parts[2] : 0)
+    ext.mcCode = code
+
+    // Most specific first. An entire renderer can replace a same-path fallback.
+    def sources = [file('src/main/java')]
+    if (code < 1_20_05) sources << rootProject.file('src/java17/java')
+    if (code < 1_21_06) sources << rootProject.file('src/immediate/java')
+    if (code < 1_21_09) sources << rootProject.file('src/legacyInput/java')
+    if (code < 26_01_00) sources << rootProject.file('src/legacy/java')
+    if (code < 26_03_00) sources << rootProject.file('src/glfw/java')
+    if (code < 26_04_00) sources << rootProject.file('src/pre26.4/java')
+    sources << rootProject.file('src/main/java')
+
+    tasks.register('preprocessCode', Sync) {
+        inputs.property('MC', code)
+        from(sources)
+        include '**/*.java'
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        into layout.buildDirectory.dir('generated/sources/hyperion')
+        doLast {
+            def processor = new CommentPreprocessor([MC:code])
+            def keywords = new Keywords('//#disable-remap', '//#enable-remap',
+                    '//#if', '//#ifdef', '//#elseif', '//#else', '//#endif', '//$$')
+            destinationDir.eachFileRecurse(groovy.io.FileType.FILES) { file ->
+                if (file.getText('UTF-8').contains('//#if')) {
+                    processor.convertFile(keywords, file, file, null)
+                    if (processor.fail) throw new GradleException("Invalid preprocessor condition in $file")
+                }
+            }
+        }
+    }
+}
+
+def release = version.toString()
+if (!(release ==~ /[0-9A-Za-z][0-9A-Za-z.-]*/)) throw new GradleException("Invalid mod_version: $release")
+tasks.register('validateTranslations') {
+    group = 'verification'
+    def languages = file('src/main/resources/assets/hyperion/lang')
+    inputs.dir(languages)
+    doLast {
+        def read = { code -> new groovy.json.JsonSlurper().parse(new File(languages, code+'.json'), 'UTF-8') }
+        def english = read('en_us')
+        ['zh_cn','en_us','en_gb','fr_fr','ru_ru'].each { code ->
+            def values = read(code)
+            def keys = values.keySet().findAll { it.startsWith('hyperion.') || it.startsWith('key.hyperion.') } as Set
+            if (keys != english.keySet()) {
+                throw new GradleException("$code missing ${english.keySet()-keys}, unexpected ${keys-english.keySet()}")
+            }
+            english.each { key, value ->
+                def localized = values[key]
+                if (!localized?.trim() || localized.count('%s') != value.count('%s') ||
+                    (code != 'zh_cn' && localized =~ /[\u3400-\u9fff]/)) {
+                    throw new GradleException("Invalid translation or arguments in $code for $key")
+                }
+            }
+        }
+        logger.lifecycle("Validated ${english.size()} translations in 5 locales")
+    }
+}
+check.dependsOn 'validateTranslations'
+
+if (findProject(':fabricWrapper')) {
+    assemble.dependsOn ':fabricWrapper:jar'
+    check.dependsOn ':fabricWrapper:verifyVersionPack'
+} else {
+    gradle.ext.hyperionTargets.each { target ->
+        assemble.dependsOn(":${target}:assemble")
+        check.dependsOn(":${target}:check")
+    }
+}

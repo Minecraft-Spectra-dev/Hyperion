@@ -17,7 +17,9 @@ Hyperion 是一款 Fabric 客户端模组。用 **F8** 或标题屏幕、暂停�
 
 ## 快速开始
 
-退出游戏，在对应客户端的 `mods` 目录只启用**一份**与 Minecraft 版本匹配的 Hyperion，并安装对应版本的 Fabric API。服务器无需安装。升级可保留偏好和按键。
+退出游戏，将 **一份 Hyperion JAR** 和与游戏版本匹配的 Fabric API 放进客户端的 `mods` 目录。服务器无需安装。升级可保留偏好和按键。
+
+从当前分支构建时，使用 `build/libs/` 中的通用包，Fabric Loader 会自动选择对应实现。不要同时安装分版包。下表列出的是已发布的 beta.6 原始分版包。
 
 ### 下载与兼容性
 
@@ -32,6 +34,8 @@ Hyperion 是一款 Fabric 客户端模组。用 **F8** 或标题屏幕、暂停�
 | 1.21 至 1.21.5 | [1.21.5](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.5.jar) · [1.21.4](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.4.jar) · [1.21.3](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.3.jar) · [1.21.2](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.2.jar) · [1.21.1](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.1.jar) · [1.21](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.jar) | 21 | 0.19.3 |
 | 1.20.5、1.20.6 | [1.20.6](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.6.jar) · [1.20.5](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.5.jar) | 21 | 0.19.3 |
 | 1.20 至 1.20.4 | [1.20.4](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.4.jar) · [1.20.3](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.3.jar) · [1.20.2](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.2.jar) · [1.20.1](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.1.jar) · [1.20](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.jar) | 17 | 0.19.3 |
+
+表中最低 Loader 版本仅指 Hyperion 自身的声明。安装时还要满足 Fabric API 的要求。例如 26.4 和 26.4.1 对应的 Fabric API 0.169.4 和 0.170.1 都需要 Loader 0.20.0 或更新版本。
 
 [实测 Fabric API 和 Loader 版本](docs/Compatibility.md) · [SHA-256 校验值](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/SHA256SUMS.txt) · [从源码构建](#从源码构建)
 
@@ -90,19 +94,15 @@ winget install --id Gyan.FFmpeg.Essentials -e
 
 ## 从源码构建
 
-在 Windows 上使用 PowerShell 7 和 JDK 25。构建脚本从已启动过的 Fabric 实例读取游戏、Loader 和 Fabric API，按实例版本选择源码。实例位于 `.minecraft/versions/` 下，依赖位于 `.minecraft/libraries/`。支持 PCL 合并式实例和继承原版的实例，后者需要保留对应的原版目录。
-
-在仓库根目录打开 PowerShell。将下方示例路径替换为自己的安装目录。已经设置好 `JAVA_HOME` 时可跳过第二行。
+在仓库根目录用 **JDK 25** 运行 Gradle Wrapper。首次构建需要联网下载 Minecraft、Fabric 和构建依赖，无需本地游戏实例。
 
 ```powershell
-$env:HYPERION_INSTANCE = 'D:\Games\.minecraft\versions\26.3-Fabric-0.20.1'
-$env:JAVA_HOME = 'D:\Java\jdk-25'
-./hyperion/build.ps1
+.\gradlew.bat build
 ```
 
-生成的模组位于 `hyperion/build/`。也可以直接向构建脚本传入 `-Instance` 和 `-Jdk`。测试构建可用 `-Version` 指定版本号，它会同时写入文件名和模组元数据。构建时会检查五份语言资源的键和占位符。
+Linux 和 macOS 使用 `./gradlew build`。默认生成一份 `build/libs/hyperion-<版本>.jar`，包含 23 个实现，覆盖上表 26 个游戏版本。构建会检查翻译、重映射后的类和 Mixin 配置，并用 Fabric Loader 验证每个版本的选包结果。
 
-所有目标使用 JDK 25 构建，脚本按上表生成对应版本的 Java 字节码。构建 1.20、1.21 系列时，脚本会校验并缓存 Mojang 客户端映射及映射工具，使用 Fabric 实例已有的 intermediary 映射。详见[构建说明](hyperion/README.md#构建)。
+单版本开发可运行 `./gradlew -Pmc=1.21.11 build` 或 `./gradlew -Pmc=26.4 runClient`。限制目标时只生成分版产物，不会覆盖已有的通用包。版本矩阵、源码条件与新增目标见[开发指南](hyperion/README.md#构建)。
 
 ## 隐私
 
@@ -110,10 +110,10 @@ Hyperion 偏好写入本机 `config/hyperion.properties`。在线歌词默认关
 
 ## 许可
 
-Hyperion 自有代码采用 [GNU Lesser General Public License v3.0](LICENSE)（SPDX 标识为 `LGPL-3.0-only`）。可同时查阅 [GNU GPL v3 全文](hyperion/src/main/resources/META-INF/licenses/modern-text-engine/GPL-3.0.txt)。第三方组件保留各自的授权条款。
+Hyperion 自有代码采用 [GNU Lesser General Public License v3.0](LICENSE)（SPDX 标识为 `LGPL-3.0-only`）。可同时查阅 [GNU GPL v3 全文](src/main/resources/META-INF/licenses/modern-text-engine/GPL-3.0.txt)。第三方组件保留各自的授权条款。
 
-- [Modern UI 与 Modern Text Engine 来源、修改说明及 LGPL 许可](hyperion/src/main/resources/META-INF/licenses/modern-text-engine/NOTICE.txt)
-- [Hyperion Sans 字体子集的 OFL 许可](hyperion/src/main/resources/assets/hyperion/ui/OFL.txt)
-- [Lucide 图标许可](hyperion/src/main/resources/assets/hyperion/ui/LICENCE-Lucide.txt)
+- [Modern UI 与 Modern Text Engine 来源、修改说明及 LGPL 许可](src/main/resources/META-INF/licenses/modern-text-engine/NOTICE.txt)
+- [Hyperion Sans 字体子集的 OFL 许可](src/main/resources/assets/hyperion/ui/OFL.txt)
+- [Lucide 图标许可](src/main/resources/assets/hyperion/ui/LICENCE-Lucide.txt)
 
 本项目是独立的客户端模组，与上述项目及 Minecraft 官方没有隶属关系。

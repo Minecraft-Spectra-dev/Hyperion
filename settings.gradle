@@ -1,0 +1,37 @@
+pluginManagement {
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'com.replaymod.preprocess') {
+                useModule("com.github.Fallen-Breath.preprocessor:preprocessor:${requested.version}")
+            }
+        }
+    }
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = 'https://jitpack.io' } }
+            filter { includeGroup 'com.github.Fallen-Breath.preprocessor'; includeGroup 'com.github.Fallen-Breath' }
+        }
+        mavenCentral()
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'hyperion'
+def versions = new groovy.json.JsonSlurper().parse(file('settings.json')).versions
+if (!versions || versions.toSet().size() != versions.size() ||
+        !versions.every { it ==~ /\d+\.\d+(\.\d+)?/ }) {
+    throw new GradleException('Expected a list of unique Minecraft versions in settings.json')
+}
+def selected = providers.gradleProperty('mc').orNull?.split(',')?.toList()
+if (selected != null && (!selected || !versions.containsAll(selected))) {
+    throw new GradleException("Unknown -Pmc value. Available targets: ${versions.join(', ')}")
+}
+gradle.ext.hyperionTargets = selected ?: versions
+gradle.ext.hyperionTargets.each { mc ->
+    include(":$mc")
+    project(":$mc").projectDir = file("versions/$mc")
+    project(":$mc").buildFileName = '../../common.gradle'
+}
+// A restricted development build must never produce a partial release.
+if (!selected) include ':fabricWrapper'

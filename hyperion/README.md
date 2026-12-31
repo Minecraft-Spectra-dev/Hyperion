@@ -4,7 +4,7 @@
 >
 > Last Modified in [`7ad6c97`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/7ad6c97d35c0946bb3fcc6d407d6fba73a31b928)
 
-Hyperion 0.2.0-beta.6 为 1.20、1.21、26.1 系列以及 26.2 增加 Fabric 客户端支持，并为 HUD 和 Jade 增加框体编辑器与被动预览。26.3 和 26.4.x 仍有独立构建，26.4.x 玩家可在 VoxLumen 侧栏管理运行库、导入导出预设和调整颜色。升级可保留偏好、收藏和按键。
+Hyperion 0.2.0-beta.6 为 1.20、1.21、26.1 系列以及 26.2 增加 Fabric 客户端支持，并为 HUD 和 Jade 增加框体编辑器与被动预览。26.4.x 玩家可在 VoxLumen 侧栏管理运行库、导入导出预设和调整颜色。升级可保留偏好、收藏和按键。
 
 按[下载与兼容性](../README.md#下载与兼容性)选择 JAR、Java 和 Fabric Loader，并安装对应游戏版本的 Fabric API。[实测依赖表](../docs/Compatibility.md)列出了各个游戏版本的测试组合。仅在客户端安装。游戏中按 F8 打开「我的收藏」，也可以点击标题屏幕或暂停菜单的「选项」进入 Hyperion。已有实例沿用自己的绑定。
 
@@ -347,15 +347,37 @@ Hyperion 不保存这些值，也不直接改写其他模组的配置文件。�
 
 ## 构建
 
-模组图标和游戏内通知沿用 HYPERION 字标的斜切横杠 H。图标、文字标志和界面图集共用 `tools/wordmark.svg`。更新标志时先运行 `node tools/brand.cjs`，再运行 `python tools/paint.py`。仅重新生成字库不会覆盖模组图标。
+在仓库根目录用 JDK 25 运行 Gradle Wrapper。下表使用 Unix 命令，Windows PowerShell 可把 `./gradlew` 换成 `.\gradlew.bat`。
 
-在源码包中的项目目录使用 PowerShell 7 运行 `./build.ps1`。使用 `-Instance` 指定与当前 PCL 版本目录结构相同的 Fabric 实例，使用 `-Jdk` 指定 JDK 25。构建读取本机游戏和 Fabric 依赖，输出至 build 目录。JNA 使用游戏自带版本。
+| 用途 | 命令 |
+| --- | --- |
+| 构建、验包并测试完整矩阵 | `./gradlew build` |
+| 构建单个目标 | `./gradlew -Pmc=1.20.1 build` |
+| 同时开发多个目标 | `./gradlew -Pmc=1.21.11,26.4 build` |
+| 启动独立开发客户端 | `./gradlew -Pmc=26.4 runClient` |
+| 查看某版的预处理结果 | `./gradlew -Pmc=1.21.8 preprocessCode` |
+| 在完整包上验证 Loader 选包 | `./gradlew :fabricWrapper:verifyVersionPack` |
+| 指定临时版本号 | `./gradlew -Pmod_version=0.2.0-beta.6-dev build` |
 
-脚本按游戏清单选择源码目录，先加载 `src/main`，再由 `sources.ps1` 选择对应版本的实现。26.1 系列共用一份产物，26.4.x 系列共用另一份。1.20、1.21 系列按完整版本号单独构建，`classic.ps1` 处理 1.20 旧接口。1.20 至 1.20.4 生成 Java 17 字节码，1.20.5 至 1.21.11 生成 Java 21 字节码，26.x 使用 Java 25。
+默认发布文件为 `build/libs/hyperion-<版本>.jar`。独立包位于 `versions/<目标>/build/libs/hyperion-<版本>+mc<目标>.jar`，可单独安装。不要从通用包中取出内包使用，公共字体、语言和贴图只保存在外层。开发版如需下载并重映射依赖的源码，可加 `-Dfabric.loom.ci=false`。
 
-构建 1.20、1.21 系列时，`legacy.ps1` 与 `tools/LegacyMappings.java` 将 Mojang 客户端符号和 Fabric intermediary 映射合并，使用 Tiny Remapper 转换编译依赖和成品。首次运行可能需要联网获取 Mojang 映射、Mapping IO、Tiny Remapper 和 ASM。缓存位于 `build/mappings/`，映射、游戏类和 Fabric API 不会打入成品。
+### 在 IDE 中开发
 
-字体、贴图与图标已随源码提供。修改素材时才需要 Python、Pillow、NumPy、fontTools、Noto Sans SC 可变字体、Node、lucide-static 与 @resvg/resvg-js。字体与图标授权见 src/main/resources/assets/hyperion/ui。
+以仓库根目录导入 Gradle 项目，Gradle JVM 选择 JDK 25。[versions/mainProject](../versions/mainProject) 指向 26.4，IDE 能直接索引共享源码和该版本的实现。切换主开发目标时应同步调整源码中默认展开的分支。所有目标编译时都执行相同的预处理。只想调试某个版本时，使用 `-Pmc` 即可，无需改动主开发目标。
+
+### 维护版本
+
+- [settings.json](../settings.json) 每项对应一个编译目标。为新目标建立 `versions/<目标>/gradle.properties`，指定 `fabric_api_version`。若多个补丁共用相同实现，把其他补丁的完整 API 坐标版本写入 `patch_api_versions`，以逗号分隔。默认按列出的游戏版本精确匹配。确实能共用一条版本范围时再设置 `minecraft_dependency`，参见 [26.4](../versions/26.4/gradle.properties)。
+- [common.gradle](../common.gradle) 为 1.20 至 1.20.4 生成 Java 17 字节码，1.20.5 至 1.21.11 用 Java 21，26.x 用 Java 25。混淆版本使用 Mojang 官方映射和 `remapJar`，26.x 直接取 `jar`。1.21.11 单独使用原版发布包编译时的 Loader 0.19.3，以保留对应 Mixin 注解格式。
+- 编辑 [src/main/java](../src/main/java) 下的共享源码。小差异使用 Fallen-Breath 预处理器的 `//#if MC>=1_21_06`、`//#elseif`、`//#else`、`//#endif` 和 `//$$`。MC 使用三段整数编码，例如 1.20 为 `1_20_00`，26.4 为 `26_04_00`。每个目标直接生成到 `versions/<目标>/build/generated/sources/hyperion`，请勿修改生成文件。
+- 大块差异按相对路径覆盖。优先级从高到低为 `versions/<目标>/src/main/java`、`src/java17/java`、`src/immediate/java`（1.21.6 前）、`src/legacyInput/java`（1.21.9 前）、`src/legacy/java`（1.x）、`src/glfw/java`（26.3 前）、`src/pre26.4/java`（26.4 前）和公共源码。规则在 [build.gradle](../build.gradle)。版本专属资源直接放入 `versions/<目标>/src/main/resources`，通用资源放在 `src/main/resources`，1.21.2 以前的透明混合着色器放在 `src/softalpha/resources`，1.20.5 以前的菜单模糊配置放在 `src/java17/resources`。
+- 新增或移除注入点时，同步检查 Mixin 配置及 [分版验包规则](../gradle/verify-jar.gradle)。[fabricWrapper](../fabricWrapper/build.gradle) 只读取正式产物，外壳使用独立 ID `hyperion-wrapper`，所选实现沿用 `hyperion`。所有游戏范围必须互斥。
+
+### 验证与素材
+
+`build` 校验五种语言、产物字节码与映射命名空间、静态注册的 Mixin 和许可文件。完整构建还用真实 Loader 和各版 Fabric API 配合模拟的游戏版本做依赖解析，覆盖服务端忽略和缺 API 的情况。发布前另在隔离游戏实例里测试最终通用包，检查 F8、HUD、字体、资源重载及第三方联动。[beta.6 原始测试记录](../docs/Compatibility.md) 对应当时的独立分版包。
+
+字体、图集和图标已随源码提供。仅在编辑素材时需要 Python、Pillow、NumPy、fontTools、Noto Sans SC 可变字体、Node、lucide-static 与 @resvg/resvg-js。模组图标、通知和界面图集共用 `tools/wordmark.svg`。更新字标时从仓库根目录运行 `node tools/brand.cjs`，再运行 `python tools/paint.py`。字体与图标授权见 [UI 资源目录](../src/main/resources/assets/hyperion/ui)。
 
 ## 许可
 

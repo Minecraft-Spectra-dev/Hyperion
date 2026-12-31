@@ -1,0 +1,66 @@
+import groovy.json.JsonSlurper
+import java.util.jar.JarFile
+
+// Inspect production bytes after Loom, including remapped Mixin targets and version-local resources.
+def artifact = productionJar.flatMap { it.archiveFile }
+def code = mcCode
+def requirement = gameDependency
+def javaLevel = java.targetCompatibility.majorVersion.toInteger()
+def release = version.toString()
+def verify = tasks.register('verifyProductionJar') {
+    group = 'verification'
+    description = 'Checks the production JAR against its declared Minecraft and Java target.'
+    dependsOn productionJar
+    inputs.file(artifact)
+    inputs.properties([code:code, requirement:requirement, java:javaLevel, release:release])
+    doLast {
+        def file = artifact.get().asFile
+        def require = { condition, detail ->
+            if (!condition) throw new GradleException("$file.name — $detail")
+        }
+        new JarFile(file).withCloseable { jar ->
+            def entries = jar.entries().toList()
+            def names = entries*.name as Set
+            require(names.size() == entries.size(), 'duplicate entries')
+            def read = { path ->
+                require(names.contains(path), "missing $path")
+                jar.getInputStream(jar.getJarEntry(path)).withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
+            }
+            def hasClass = { name -> names.contains(name.replace('.', '/') + '.class') }
+            def mod = read('fabric.mod.json')
+            require(mod.id == 'hyperion' && mod.version == release && mod.environment == 'client', 'wrong mod identity')
+            require(mod.depends.minecraft == requirement && mod.depends.java == ">=$javaLevel", 'wrong dependencies')
+            require(mod.entrypoints.client == ['dev.hyperion.client.HyperionClient'] && mod.entrypoints.client.every(hasClass),
+                    'wrong client entrypoint')
+            require(mod.mixins.toSet() == names.findAll { it.endsWith('.mixins.json') } as Set, 'unregistered mixin config')
+            require(mod.mixins.contains('hyperion.fabric.mixins.json') == (code >= 1_21_06), 'HUD API boundary')
+            require(mod.mixins.contains('hyperion.voxlumen.mixins.json') == (code == 26_04_00), 'VoxLumen boundary')
+            require(names.contains('assets/hyperion/compat/voxlumen.json') == (code == 26_04_00), 'VoxLumen resources')
+            require(names.contains('assets/hyperion/shaders/core/soft_alpha.json') == (code < 1_21_02), 'soft alpha resources')
+            require(names.contains('assets/hyperion/shaders/post/menu_blur.json') == (code < 1_20_05), 'menu blur resources')
+            require(names.containsAll([mod.icon, 'assets/hyperion/ui/book.ttf', 'assets/hyperion/ui/semibold.ttf',
+                    'assets/hyperion/ui/OFL.txt', 'assets/hyperion/ui/LICENCE-Lucide.txt',
+                    'META-INF/licenses/modern-text-engine/NOTICE.txt', 'META-INF/licenses/hyperion/NOTICE.txt']),
+                    'missing fonts, icon or notices')
+            mod.mixins.each { path ->
+                def mixin = read(path)
+                require(mixin.compatibilityLevel == "JAVA_$javaLevel", "wrong Java level in $path")
+                if (mixin.plugin) require(hasClass(mixin.plugin), "missing $mixin.plugin")
+                (mixin.client + (mixin.mixins ?: [])).each { name ->
+                    require(hasClass(mixin.package + '.' + name), "missing $name in $path")
+                }
+            }
+            def namespace = code < 26_01_00 ? 'intermediary' : 'official'
+            require(jar.manifest.mainAttributes.getValue('Fabric-Mapping-Namespace') == namespace, "expected $namespace mappings")
+            entries.findAll { it.name.endsWith('.class') }.each { entry ->
+                require(entry.name.startsWith('dev/hyperion/'), "foreign class $entry.name")
+                jar.getInputStream(entry).withCloseable { stream ->
+                    def header = new DataInputStream(stream)
+                    header.skipNBytes(6)
+                    require(header.readUnsignedShort() == javaLevel + 44, "wrong bytecode version in $entry.name")
+                }
+            }
+        }
+    }
+}
+check.dependsOn verify

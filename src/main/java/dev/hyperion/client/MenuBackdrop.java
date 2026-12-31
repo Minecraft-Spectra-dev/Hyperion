@@ -1,0 +1,252 @@
+package dev.hyperion.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+//#if MC>=26_03_00
+import com.mojang.renderpearl.api.textures.FilterMode;
+//#elseif MC>=1_21_06
+//$$ import com.mojang.blaze3d.textures.FilterMode;
+//#endif
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.file.*;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import javax.imageio.ImageIO;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+//#if MC>=26_01_00
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+//#elseif MC>=1_21_11
+//$$ import net.minecraft.client.gui.GuiGraphics;
+//$$ import net.minecraft.resources.Identifier;
+//#else
+//$$ import net.minecraft.client.gui.GuiGraphics;
+//$$ import net.minecraft.resources.ResourceLocation;
+//#endif
+
+/** One local image or silent loop shared across menu screens. Texture access stays on the client. */
+public final class MenuBackdrop {
+    static final Path DIR=FabricLoader.getInstance().getConfigDir().resolve("hyperion/backgrounds");
+    //#if MC>=1_21_11
+    private static final Identifier ID=Identifier.fromNamespaceAndPath("hyperion","dynamic/menu");
+    //#elseif MC>=1_21_00
+    //$$ private static final ResourceLocation ID=ResourceLocation.fromNamespaceAndPath("hyperion","dynamic/menu");
+    //#else
+    //$$ private static final ResourceLocation ID=new ResourceLocation("hyperion","dynamic/menu");
+    //#endif
+    private static String loaded="";
+    private static String error="";
+    private static ClientTexture texture;
+    private static MenuVideo video;
+    /** Decoded off the render thread, with the pixels in the order of the texture. */
+    private record Picture(int width,int height,byte[] rgba){}
+    private static CompletableFuture<Picture> picture;
+    private static long lastDraw;
+    private static int iw,ih;
+    static boolean movie(String file){return !MenuVideo.container(file).isEmpty();}
+    static boolean valid(Path p){
+        if(p.getFileName()==null)return false;
+        String n=p.getFileName().toString().toLowerCase(Locale.ROOT);
+        return Files.isRegularFile(p)&&(n.endsWith(".png")||n.endsWith(".jpg")||n.endsWith(".jpeg")||movie(n));
+    }
+    static Path resolve(String file){
+        try{
+            Path p=DIR.resolve(file).normalize();
+            if(!file.isBlank()&&DIR.equals(p.getParent())&&valid(p))return p;
+        }catch(InvalidPathException ignored){}
+        return null;
+    }
+    static BufferedImage decode(Path path)throws IOException{
+        if(!valid(path)||Files.size(path)>48*1024*1024)throw new IOException("Unsupported image");
+        try(var stream=ImageIO.createImageInputStream(path.toFile())){
+            var readers=ImageIO.getImageReaders(stream);
+            if(!readers.hasNext())throw new IOException("Unknown image format");
+            var reader=readers.next();
+            try{
+                reader.setInput(stream,true,true);
+                int w=reader.getWidth(0),h=reader.getHeight(0);
+                if(w<=0||h<=0||(long)w*h>72_000_000)throw new IOException("Unsupported dimensions");
+                var param=reader.getDefaultReadParam();
+                int skip=Math.max(1,Math.max(w,h)/3072);
+                param.setSourceSubsampling(skip,skip,0,0);
+                var src=reader.read(0,param);
+                if(Math.max(src.getWidth(),src.getHeight())<=4096)return src;
+                float s=4096f/Math.max(w,h);
+                var out=new BufferedImage(Math.max(1,Math.round(w*s)),Math.max(1,Math.round(h*s)),BufferedImage.TYPE_INT_ARGB);
+                var g=out.createGraphics();
+                try{
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                    g.drawImage(src,0,0,out.getWidth(),out.getHeight(),null);
+                }finally{g.dispose();}
+                return out;
+            }finally{reader.dispose();}
+        }
+    }
+    static String importMedia(Path p)throws IOException,InterruptedException{
+        if(!valid(p))throw new IOException("Unsupported media");
+        Files.createDirectories(DIR);
+        String name=p.getFileName().toString();
+        boolean clip=movie(name);
+        if(clip)MenuVideo.validate(p);
+        if(DIR.equals(p.toAbsolutePath().normalize().getParent())){
+            if(!clip)decode(p);
+            return name;
+        }
+        String suffix=clip?name.substring(name.lastIndexOf('.')).toLowerCase(Locale.ROOT):".png";
+        Path tmp=Files.createTempFile(DIR,clip?"video-":"wallpaper-",".part");
+        try{
+            if(clip){
+                try(var in=Files.newInputStream(p);var out=Files.newOutputStream(tmp)){
+                    byte[] block=new byte[1024*1024];
+                    for(int size;(size=in.read(block))>=0;){
+                        if(Thread.interrupted())throw new InterruptedException();
+                        out.write(block,0,size);
+                    }
+                }
+            }else if(!ImageIO.write(decode(p),"png",tmp.toFile()))throw new IOException("PNG");
+            if(Thread.interrupted())throw new InterruptedException();
+            Path dest=tmp.resolveSibling(tmp.getFileName().toString().replace(".part",suffix));
+            Files.move(tmp,dest);
+            return dest.getFileName().toString();
+        }finally{Files.deleteIfExists(tmp);}
+    }
+    static void invalidate(){
+        if(video!=null){video.close();video=null;}
+        if(picture!=null){picture.cancel(false);picture=null;}
+        if(texture!=null){
+            ClientTexture.release(ID);
+            texture=null;
+        }
+        iw=ih=0;loaded="";error="";
+    }
+    static String problem(String name){return loaded.equals(name)?error:"";}
+    static boolean playing(){return video!=null&&iw>0&&error.isEmpty();}
+    private static ClientTexture create(int width,int height){
+        return new ClientTexture("Hyperion menu",width,height,false){
+            //#if MC>=1_21_11
+            {sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);}
+            //#elseif MC>=1_21_06
+            //$$ {setFilter(true,false);}
+            //#else
+            //$$ {linear();}
+            //#endif
+        };
+    }
+    private static void register(ClientTexture tx,int width,int height){
+        tx.upload();
+        tx.register(ID);
+        texture=tx;iw=width;ih=height;
+    }
+    static void tick(Minecraft mc){
+        if(loaded.isEmpty())return;
+        //#if MC>=26_02_00
+        boolean preview=mc.gui.screen() instanceof LayoutScreen editor&&editor.draft.menu;
+        //#else
+        //$$ boolean preview=mc.screen instanceof LayoutScreen editor&&editor.draft.menu;
+        //#endif
+        if(!preview&&(mc.level!=null||!HyperionClient.preferences.enabled("custom_home")||
+                !loaded.equals(HyperionClient.preferences.extra("menu.image","")))||
+                System.nanoTime()-lastDraw>3_000_000_000L)invalidate();
+    }
+    private static void open(String name){
+        invalidate();
+        loaded=name;
+        Path p=resolve(name);
+        if(p==null){error="layout.missing_media";return;}
+        if(movie(name)){video=new MenuVideo(p);return;}
+        picture=CompletableFuture.supplyAsync(()->{
+            try{return pixels(decode(p));}
+            catch(IOException e){throw new CompletionException(e);}
+        //#if MC>=1_21_11
+        },net.minecraft.util.Util.nonCriticalIoPool());
+        //#elseif MC>=1_20_03
+        //$$ },net.minecraft.Util.nonCriticalIoPool());
+        //#else
+        //$$ },net.minecraft.Util.ioPool());
+        //#endif
+    }
+    private static Picture pixels(BufferedImage image){
+        int width=image.getWidth(),height=image.getHeight();
+        byte[] rgba=new byte[width*height*4];
+        int[] row=new int[width];
+        for(int y=0,i=0;y<height;y++){
+            image.getRGB(0,y,width,1,row,0,width);
+            for(int argb:row){
+                rgba[i++]=(byte)(argb>>16);rgba[i++]=(byte)(argb>>8);rgba[i++]=(byte)argb;rgba[i++]=(byte)(argb>>>24);
+            }
+        }
+        return new Picture(width,height,rgba);
+    }
+    private static void show(){
+        if(!picture.isDone())return;
+        var ready=picture;
+        picture=null;
+        try{
+            var pic=ready.join();
+            var tx=create(pic.width,pic.height);
+            //#if MC>=26_02_00
+            tx.getPixels().getPixelBytes().put(pic.rgba);
+            //#else
+            //$$ EarlyApi.pixels(tx.getPixels()).put(pic.rgba);
+            //#endif
+            register(tx,pic.width,pic.height);
+        }catch(RuntimeException e){error="layout.bad_image";}
+    }
+    private static void upload(){
+        error=video.error();
+        if(!error.isEmpty()){video.close();video=null;return;}
+        var frame=video.take();
+        if(frame==null)return;
+        try{
+            var tx=texture==null?create(frame.width(),frame.height()):texture;
+            //#if MC>=26_02_00
+            tx.getPixels().getPixelBytes().put(frame.rgba());
+            //#else
+            //$$ EarlyApi.pixels(tx.getPixels()).put(frame.rgba());
+            //#endif
+            if(texture==null)register(tx,frame.width(),frame.height());
+            else tx.upload();
+        }finally{video.recycle(frame);}
+    }
+    //#if MC>=26_01_00
+    static boolean draw(GuiGraphicsExtractor g,String name,int w,int h){
+    //#else
+    //$$ static boolean draw(GuiGraphics g,String name,int w,int h){
+    //#endif
+        if(name.isEmpty()){
+            if(!loaded.isEmpty())invalidate();
+            return false;
+        }
+        lastDraw=System.nanoTime();
+        if(!loaded.equals(name))open(name);
+        if(video!=null)upload();
+        if(picture!=null)show();
+        if(iw==0||!error.isEmpty())return false;
+        float k=Math.max(w/(float)iw,h/(float)ih);
+        int vw=Math.max(1,Math.round(w/k)),vh=Math.max(1,Math.round(h/k));
+        //#if MC>=1_21_06
+        g.blit(GuiDraw.TEXTURED,ID,0,0,(iw-vw)*.5f,(ih-vh)*.5f,w,h,vw,vh,iw,ih);
+        //#else
+        //$$ GuiDraw.blit(g,ID,0,0,(iw-vw)*.5f,(ih-vh)*.5f,w,h,vw,vh,iw,ih);
+        //#endif
+        return true;
+    }
+    //#if MC>=26_01_00
+    public static boolean menu(GuiGraphicsExtractor g,net.minecraft.client.gui.screens.Screen screen){
+    //#else
+    //$$ public static boolean menu(GuiGraphics g,net.minecraft.client.gui.screens.Screen screen){
+    //#endif
+        var a=HyperionClient.preferences;
+        if(a==null||!a.enabled("custom_home")||Minecraft.getInstance().level!=null||
+                screen instanceof LayoutScreen editor&&editor.draft.menu)return false;
+        if(!draw(g,a.extra("menu.image",""),screen.width,screen.height))return false;
+        if(!(screen instanceof net.minecraft.client.gui.screens.TitleScreen)){
+            int shade=HudLayout.shade(a);
+            g.fill(0,0,screen.width,screen.height,(Math.round(1.65f*shade)<<24)|0x09080d);
+        }
+        return true;
+    }
+}

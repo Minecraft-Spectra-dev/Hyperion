@@ -1,0 +1,133 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+
+plugins { id 'java' }
+
+def release = project.version.toString()
+def targets = gradle.ext.hyperionTargets.collect { evaluationDependsOn(":$it") }
+def sharedRoot = rootProject.file('src/main/resources')
+def shared = fileTree(sharedRoot) { include 'assets/hyperion/**' }
+// ModContainer.findPath(icon) looks inside the individual mod, not the whole classpath.
+def sharedPaths = shared.files.collect { sharedRoot.toPath().relativize(it.toPath()).toString().replace('\\','/') }
+        .findAll { it != 'assets/hyperion/icon.png' }.sort()
+def expected = targets.collect { it.gameDependency }
+def modules = targets.collect { target ->
+    def mc = target.name
+    def inputJar = target.ext.productionJar.flatMap { it.archiveFile }
+    def metadata = layout.buildDirectory.file("metadata/$mc/fabric.mod.json")
+    def prepare = tasks.register('prepare_' + mc.replace('.','_')) {
+        dependsOn target.tasks.named('verifyProductionJar')
+        inputs.file(inputJar)
+        inputs.files(shared)
+        inputs.property('paths', sharedPaths)
+        outputs.file(metadata)
+        doLast {
+            new ZipFile(inputJar.get().asFile).withCloseable { zip ->
+                // Never strip a version-specific replacement of a common texture or font.
+                sharedPaths.each { path ->
+                    def entry = zip.getEntry(path)
+                    if (entry == null || !Arrays.equals(zip.getInputStream(entry).bytes, new File(sharedRoot, path).bytes)) {
+                        throw new GradleException("Non-identical shared asset $mc / $path")
+                    }
+                }
+                def mod = new JsonSlurper().parse(zip.getInputStream(zip.getEntry('fabric.mod.json')), 'UTF-8')
+                if (!zip.getEntry(mod.icon) || mod.icon in sharedPaths) {
+                    throw new GradleException("Missing implementation icon for $mc")
+                }
+                mod.custom = (mod.custom ?: [:]) + [modmenu:[parent:'hyperion-wrapper']]
+                metadata.get().asFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(mod)) + '\n', 'UTF-8')
+            }
+        }
+    }
+
+    // Only the nested copy is thinned. Keep the original manifest and standalone mod intact.
+    tasks.register('embed_' + mc.replace('.','_'), Zip) {
+        dependsOn prepare
+        // Gradle fingerprints the backing archive, but a changed exclusion policy
+        // also changes the output even when that archive is byte-identical.
+        inputs.property('sharedPaths', sharedPaths)
+        duplicatesStrategy = DuplicatesStrategy.FAIL
+        from(zipTree(inputJar)) {
+            exclude sharedPaths
+            exclude 'fabric.mod.json'
+        }
+        from metadata
+        archiveFileName = inputJar.map { it.asFile.name }
+        destinationDirectory = layout.buildDirectory.dir("nested/$mc")
+    }.flatMap { it.archiveFile }
+}
+
+def descriptor = layout.buildDirectory.file('generated/fabric.mod.json')
+def generate = tasks.register('generateWrapperMetadata') {
+    inputs.files(modules)
+    inputs.properties([ranges:expected, release:release])
+    outputs.file(descriptor)
+    doLast {
+        def nested = modules.collect { [file:'META-INF/jars/' + it.get().asFile.name] }
+        def data = [
+            schemaVersion:1, id:'hyperion-wrapper', name:'Hyperion', version:release,
+            description:'Multi-version distribution of Hyperion for Fabric clients.',
+            license:'LGPL-3.0-only', icon:'assets/hyperion/icon.png', environment:'client',
+            // Loader may otherwise discard all nested candidates and load an empty wrapper.
+            depends:[minecraft:expected.flatten(), hyperion:'=' + release],
+            jars:nested
+        ]
+        descriptor.get().asFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(data)) + '\n', 'UTF-8')
+    }
+}
+
+jar {
+    dependsOn generate
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    from descriptor
+    from shared
+    from(sharedRoot) { include 'META-INF/licenses/**' }
+    from rootProject.file('LICENSE')
+    from(modules) { into 'META-INF/jars' }
+    archiveFileName = "hyperion-${release}.jar"
+    destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
+}
+
+// Keep the Loader test harness and Fabric API fixtures out of the distributable.
+repositories {
+    maven {
+        url = 'https://maven.fabricmc.net/'
+        content { includeGroup 'net.fabricmc'; includeGroup 'net.fabricmc.fabric-api' }
+    }
+    mavenCentral()
+}
+sourceSets { verifier }
+dependencies {
+    verifierImplementation "net.fabricmc:fabric-loader:${loader_version}@jar"
+    verifierImplementation 'org.ow2.asm:asm-tree:9.10.1'
+}
+def cases = targets.collectMany { target ->
+    target.apiVersions.collect { api ->
+        def dependency = dependencies.create("net.fabricmc.fabric-api:fabric-api:${api}@jar")
+        [game:api.split('\\+')[-1], name:target.ext.productionJar.flatMap { it.archiveFileName },
+         api:configurations.detachedConfiguration(dependency)]
+    }
+}
+if (cases*.game.toSet().size() != cases.size()) {
+    throw new GradleException('A Minecraft patch was assigned to more than one implementation')
+}
+def pack = tasks.named('jar').flatMap { it.archiveFile }
+def verifyPack = tasks.register('verifyVersionPack', JavaExec) {
+    group = 'verification'
+    description = 'Runs Fabric Loader discovery and resolution for every advertised game version.'
+    dependsOn jar
+    classpath = sourceSets.verifier.runtimeClasspath
+    mainClass = 'dev.hyperion.verification.VerifyPack'
+    maxHeapSize = '768m'
+    // The negative case deliberately triggers Loader's full dependency solver report.
+    systemProperty 'fabric.log.level', 'error'
+    inputs.file(pack)
+    inputs.files(cases*.api)
+    inputs.property('games', cases*.game)
+    doFirst {
+        args pack.get().asFile, temporaryDir
+        cases.each { c -> args c.game, c.name.get(), c.api.singleFile }
+    }
+}
+check.dependsOn verifyPack

@@ -1,0 +1,107 @@
+def legacy = mcCode < 26_01_00
+apply plugin: legacy ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+
+def target = project.name
+def level = legacy ? (mcCode < 1_20_05 ? 17 : 21) : 25
+ext.productionJar = tasks.named(legacy ? 'remapJar' : 'jar')
+base.archivesName = "hyperion-mc$target"
+
+dependencies {
+    minecraft "com.mojang:minecraft:$target"
+    if (legacy) mappings loom.officialMojangMappings()
+    def scope = legacy ? 'modImplementation' : 'implementation'
+    add(scope, "net.fabricmc:fabric-loader:${loader_version}")
+    add(scope, "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
+}
+
+java {
+    sourceCompatibility = JavaVersion.toVersion(level)
+    targetCompatibility = JavaVersion.toVersion(level)
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = level
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(['-proc:none', '-Xmaxerrs', '1000'])
+}
+
+def generated = tasks.named('preprocessCode')
+if (target == rootProject.file('versions/mainProject').getText('UTF-8').trim()) {
+    // Expose editable sources to the IDE, while using the exact same pipeline as other targets.
+    sourceSets.main.java.srcDir(rootProject.file('src/main/java'))
+    tasks.named('compileJava', JavaCompile) { setSource(generated) }
+} else {
+    sourceSets.main.java.setSrcDirs([generated])
+}
+
+def code = mcCode
+def release = version.toString()
+ext.apiVersions = [fabric_api_version] + (findProperty('patch_api_versions')?.split(',')?.toList() ?: [])
+ext.supportedVersions = apiVersions.collect { it.split('\\+')[-1] }
+if (supportedVersions.first() != target) throw new GradleException("Wrong Fabric API for Minecraft $target")
+ext.gameDependency = findProperty('minecraft_dependency') ?: (supportedVersions.size() > 1 ? supportedVersions : target)
+def requirement = gameDependency
+def assets = rootProject.file('src/main/resources')
+sourceSets.main.resources.srcDir(assets)
+if (code < 1_21_02) sourceSets.main.resources.srcDir(rootProject.file('src/softalpha/resources'))
+if (code < 1_20_05) sourceSets.main.resources.srcDir(rootProject.file('src/java17/resources'))
+
+processResources {
+    dependsOn ':validateTranslations'
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    inputs.properties([code:code, release:release, minecraft:requirement, level:level])
+    if (code < 1_21_06) exclude 'hyperion.fabric.mixins.json'
+
+    doLast {
+        def json = new groovy.json.JsonSlurper()
+        def writeJson = { File file, obj ->
+            file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(obj)) + '\n', 'UTF-8')
+        }
+        def metadata = json.parse(new File(assets,'fabric.mod.json'), 'UTF-8')
+        metadata.version = release
+        metadata.depends.minecraft = requirement
+        metadata.depends.java = ">=$level".toString()
+        metadata.depends.fabricloader = legacy ? '>=0.19.3' : '>=0.19.5'
+        if (legacy) {
+            metadata.depends.remove('fabric-key-mapping-api-v1')
+            metadata.depends['fabric-key-binding-api-v1'] = '*'
+        }
+        if (code < 1_21_06) metadata.mixins.remove('hyperion.fabric.mixins.json')
+        if (new File(destinationDir,'hyperion.voxlumen.mixins.json').isFile()) {
+            metadata.mixins << 'hyperion.voxlumen.mixins.json'
+        }
+        metadata.mixins.each { name ->
+            def output = new File(destinationDir, name)
+            def original = new File(assets, name)
+            def cfg = json.parse(original.isFile() ? original : output, 'UTF-8')
+            cfg.compatibilityLevel = "JAVA_$level".toString()
+            if (name == 'hyperion.client.mixins.json') {
+                def hooks = cfg.client
+                if (code < 26_02_00) hooks.removeAll(['TitlePauseLimitMixin','ShotHudMixin'])
+                if (legacy) {
+                    cfg.plugin = 'dev.hyperion.client.LegacyMixinPlugin'
+                    hooks << 'OptionsParent'
+                    if (code >= 1_21_06) hooks << 'GraphicsAccess'
+                    if (code < 1_21_11) hooks.remove('GlyphFilterMixin')
+                    if (code < 1_21_09) hooks.remove('BuilderAccess')
+                    if (code < 1_21_06) {
+                        // Immediate mode predates Fabric's HUD layer registry.
+                        hooks.removeAll(['GuiBoundsMixin','NowPlayingMixin'])
+                        hooks.addAll(['PixelsAccess','SliderAccess','LegacyHudMixin','MusicDelayMixin'])
+                        if (code >= 1_21_02) hooks << 'Buffers'
+                        if (code < 1_20_03) hooks << 'WidgetHeight'
+                        if (code < 1_20_02) hooks.removeAll(['DebugOpenMixin','DebugListAccess'])
+                    } else if (code < 1_21_11) {
+                        hooks << 'SliderAccess'
+                    }
+                }
+            }
+            writeJson(output,cfg)
+        }
+        writeJson(new File(destinationDir,'fabric.mod.json'),metadata)
+    }
+}
+
+jar { from(rootProject.file('LICENSE')) }
+productionJar.configure { archiveFileName = "hyperion-${release}+mc${target}.jar" }
+
+apply from: rootProject.file('gradle/verify-jar.gradle')
