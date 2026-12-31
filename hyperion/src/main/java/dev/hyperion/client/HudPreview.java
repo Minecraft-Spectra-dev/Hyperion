@@ -51,6 +51,12 @@ final class HudPreview {
         }
         list.sort(Comparator.comparingDouble(b->-b.w()*b.h()));
         for(var b:list)if(!b.key().equals(selected)&&visible(b,draft,selected,width,height))draw(c,b,k,false);
+        if(HotbarGroup.available(net.minecraft.client.Minecraft.getInstance())){
+            var group=HotbarGroup.box(draft,k,width,height);
+            hotbar(c,group,k,draft,selected);
+            list.add(group);
+            if(DetailArmor.automatic(draft.foreign.get(DetailArmor.ARMOR)))DetailArmor.draw(c,HotbarGroup.armor(group,k));
+        }
         return list;
     }
     static boolean visible(Box b,HudLayout draft,String selected,int width,int height){

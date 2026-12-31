@@ -2,12 +2,10 @@
 
 > [!note]
 >
-> Last Modified in [`65858c5`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/65858c527a5d6f7fe3026573670fd9ae65d84e50)
+> Last Modified in [`27440e5`](https://github.com/Minecraft-Spectra-dev/Hyperion/commit/27440e55e0b93bf1c0a0de7b6ee6058daceb90fe)
 
-![Hyperion · Minecraft 界面自定义模组](docs/Hyperion-06-Landscape.png)
-
-[![Hyperion 0.2.0-beta.5](https://img.shields.io/badge/Hyperion-0.2.0--beta.5-4576D8?style=flat&labelColor=273346)](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/tag/v0.2.0-beta.5)
-![Minecraft 26.3 和 26.4.x](https://img.shields.io/badge/Minecraft-26.3%20%7C%2026.4.x-36865D?style=flat&labelColor=273346)
+[![Hyperion 0.2.0-beta.6](https://img.shields.io/badge/Hyperion-0.2.0--beta.6-4576D8?style=flat&labelColor=273346)](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/tag/v0.2.0-beta.6)
+![Minecraft 1.20 至 1.21.11、26.1 至 26.4.x](https://img.shields.io/badge/Minecraft-1.20--1.21.11%20%7C%2026.1--26.4.x-36865D?style=flat&labelColor=273346)
 ![Fabric](https://img.shields.io/badge/Loader-Fabric-B49259?style=flat&labelColor=273346)
 [![LGPL 3.0](https://img.shields.io/badge/License-LGPL--3.0-7662B5?style=flat&labelColor=273346)](LICENSE)
 
@@ -15,16 +13,41 @@
 
 Hyperion 是一款 Fabric 客户端模组。用 **F8** 或标题屏幕、暂停菜单中的「选项」打开面板，调整 HUD 布局、文字、主菜单和游戏辅助功能。升级后沿用已有按键和收藏。
 
+![Hyperion 0.2.0-beta.6 · Minecraft 26.4 英文 HUD 面板](docs/hud-settings.png)
+
 ## 快速开始
 
-需要 Java 25、Fabric Loader 0.19.5 或更高版本，以及对应游戏版本的 Fabric API。退出游戏，把下表中匹配的**一份 JAR** 放进客户端实例的 `mods` 目录，停用旧版 Hyperion。服务器无需安装。
+退出游戏，在对应客户端的 `mods` 目录只启用**一份**与 Minecraft 版本匹配的 Hyperion，并安装对应版本的 Fabric API。服务器无需安装。升级可保留偏好和按键。
 
-| Minecraft | 下载 | Fabric API 版本参考 |
-| --- | --- | --- |
-| 26.4.x | [Hyperion beta.5 · mc26.4](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.5/hyperion-0.2.0-beta.5%2Bmc26.4.jar) | 26.4 用 0.169.4，26.4.1 用 0.170.1 |
-| 26.3 | [Hyperion beta.5 · mc26.3](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.5/hyperion-0.2.0-beta.5%2Bmc26.3.jar) | 0.166.2 |
+### 下载与兼容性
 
-## beta.5 新功能
+**[0.2.0-beta.6 预发布版](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/tag/v0.2.0-beta.6)** 覆盖 26 个游戏版本，共 23 份 JAR。1.20 和 1.21 系列按完整版本号选择。26.1 系列共用 mc26.1，26.4 系列共用 mc26.4。
+
+| Minecraft | 点击版本号下载 JAR | Java | 最低 Fabric Loader |
+| --- | --- | --- | --- |
+| 26.4、26.4.1 | [26.4](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc26.4.jar) | 25 | 0.19.5 |
+| 26.3、26.2 | [26.3](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc26.3.jar) · [26.2](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc26.2.jar) | 25 | 0.19.5 |
+| 26.1、26.1.1、26.1.2 | [26.1](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc26.1.jar) | 25 | 0.19.5 |
+| 1.21.6 至 1.21.11 | [1.21.11](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.11.jar) · [1.21.10](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.10.jar) · [1.21.9](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.9.jar) · [1.21.8](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.8.jar) · [1.21.7](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.7.jar) · [1.21.6](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.6.jar) | 21 | 0.19.3 |
+| 1.21 至 1.21.5 | [1.21.5](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.5.jar) · [1.21.4](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.4.jar) · [1.21.3](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.3.jar) · [1.21.2](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.2.jar) · [1.21.1](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.1.jar) · [1.21](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.21.jar) | 21 | 0.19.3 |
+| 1.20.5、1.20.6 | [1.20.6](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.6.jar) · [1.20.5](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.5.jar) | 21 | 0.19.3 |
+| 1.20 至 1.20.4 | [1.20.4](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.4.jar) · [1.20.3](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.3.jar) · [1.20.2](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.2.jar) · [1.20.1](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.1.jar) · [1.20](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/hyperion-0.2.0-beta.6%2Bmc1.20.jar) | 17 | 0.19.3 |
+
+[实测 Fabric API 和 Loader 版本](docs/Compatibility.md) · [SHA-256 校验值](https://github.com/Minecraft-Spectra-dev/Hyperion/releases/download/v0.2.0-beta.6/SHA256SUMS.txt) · [从源码构建](#从源码构建)
+
+所有版本都能拖动 Hyperion 组件和用四角手柄缩放。**1.21.6 及以上**支持编辑 Fabric 注册的 HUD 图层，并在组件暂时隐藏时显示最近一次采集的预览。1.20 至 1.21.5 没有这套图层接口，隐私截图会临时隐藏整个 HUD。
+
+1.20 至 1.20.4 保留 Modern Text Engine 排版，由 Java 绘制字形，缺少原生 FreeType 微调和 SDF。1.20 和 1.21 系列另装 Modern UI 时，由它管理全局文字，Hyperion 自行绘制面板。VoxLumen 侧栏仅在 26.4.x 提供。
+
+## 界面预览
+
+下图来自英文版游戏内的 **Edit layout** 和 **Tooltips**，点击可查看原图。
+
+| 拖动 HUD、对齐网格并预览提醒 | 调整工具提示的圆角、阴影和标题 |
+| --- | --- |
+| [![HUD 布局编辑器](docs/hud-layout.png)](docs/hud-layout.png) | [![工具提示实时预览](docs/tooltips.png)](docs/tooltips.png) |
+
+## 功能速览
 
 | 功能 | 在哪里打开 | 可以做什么 |
 | --- | --- | --- |
@@ -78,6 +101,8 @@ $env:JAVA_HOME = 'D:\Java\jdk-25'
 ```
 
 生成的模组位于 `hyperion/build/`。也可以直接向构建脚本传入 `-Instance` 和 `-Jdk`。测试构建可用 `-Version` 指定版本号，它会同时写入文件名和模组元数据。构建时会检查五份语言资源的键和占位符。
+
+所有目标使用 JDK 25 构建，脚本按上表生成对应版本的 Java 字节码。构建 1.20、1.21 系列时，脚本会校验并缓存 Mojang 客户端映射及映射工具，使用 Fabric 实例已有的 intermediary 映射。详见[构建说明](hyperion/README.md#构建)。
 
 ## 隐私
 

@@ -5,7 +5,6 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.resources.Identifier;
 
 /** Keeps everything but the vanilla HUD out of sight, all the time or only in screenshots. Render thread only. */
@@ -20,7 +19,8 @@ public final class ShotPrivacy {
         VanillaHudElements.DEMO_TIMER,VanillaHudElements.SUBTITLES);
     private static final MethodHandle FABRISHOT=fabrishot();
     static final Identifier OWN=Identifier.fromNamespaceAndPath("hyperion","information");
-    private static boolean pending,panorama,shooting,extracting,toggled,gate,missing,masking,covered;
+    private static boolean shooting,extracting,toggled,gate,missing,masking,covered;
+    private static Runnable pending;
     private ShotPrivacy(){}
 
     static boolean shooting(){return shooting;}
@@ -60,14 +60,14 @@ public final class ShotPrivacy {
     }
 
     /** Holds a screenshot back until a clean frame has been drawn. */
-    public static boolean defer(Minecraft mc,boolean full){
+    public static boolean defer(Minecraft mc,Runnable capture){
         if(shooting||mc.level==null||!HyperionClient.shotOnly())return false;
-        pending=true;panorama=full;
+        pending=capture;
         return true;
     }
     public static void frame(Minecraft mc,Runnable draw){
         if(shooting){draw.run();return;}
-        shooting=pending||HyperionClient.shotOnly()&&fabrishotActive();
+        shooting=pending!=null||HyperionClient.shotOnly()&&fabrishotActive();
         if(!shooting){draw.run();return;}
         try{
             // Without the element filter, hide the whole HUD rather than leak part of it.
@@ -85,9 +85,10 @@ public final class ShotPrivacy {
         if(toggled){toggled=false;mc.gui.hud.toggle();}
     }
     public static void rendered(Minecraft mc){
-        if(!shooting||!pending)return;
-        pending=false;
-        Screenshot.grab(mc,panorama);
+        if(!shooting||pending==null)return;
+        var capture=pending;
+        pending=null;
+        capture.run();
     }
     /** Called for every element of every frame, which also proves that the filter is in place. */
     public static boolean blocked(Identifier root,Identifier layer){

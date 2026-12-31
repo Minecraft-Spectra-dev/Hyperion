@@ -38,9 +38,8 @@ final class HudLayout {
         }
     }
     /** Elements from outside Hyperion may touch the edge of the screen, as they do by default. */
-    static float edge(String key){return key.equals(HotbarGroup.KEY)||OwnPlaces.KEYS.contains(key)||HudPlaces.external(key)?0:EDGE;}
-    private static final List<String> saved=java.util.stream.Stream.concat(keys.stream(),
-        java.util.stream.Stream.of(HotbarGroup.KEY)).toList();
+    static float edge(String key){return key.equals(HudPlaces.HOTBAR_KEY)||OwnPlaces.KEYS.contains(key)||HudPlaces.external(key)?0:EDGE;}
+    private static final List<String> saved=HudPlaces.savedKeys(keys);
     final LinkedHashMap<String,Position> pins=new LinkedHashMap<>();
     final Set<String> hidden=new LinkedHashSet<>();
     final boolean menu;

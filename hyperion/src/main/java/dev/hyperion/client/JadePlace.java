@@ -130,8 +130,8 @@ public final class JadePlace {
     }
 
     private static Place draft(){
-        var screen=HotbarGroup.editor();
-        return screen!=null&&!unavailable&&screen.draft.foreign.get(KEY) instanceof Place place?place:null;
+        return !unavailable&&Minecraft.getInstance().gui.screen() instanceof LayoutScreen screen&&
+            screen.draft.foreign.get(KEY) instanceof Place place?place:null;
     }
     /** Whether Jade should show its example, as it does in its own editor. */
     public static boolean editing(){return draft()!=null;}

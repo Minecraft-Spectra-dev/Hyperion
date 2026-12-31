@@ -9,7 +9,7 @@ import static dev.hyperion.client.HudLayout.*;
 
 /** Moves the hotbar and everything stacked on it as one piece. Without a saved position, nothing is touched. */
 public final class HotbarGroup {
-    static final String KEY="hotbar";
+    static final String KEY=HudPlaces.HOTBAR_KEY;
     /** From the bottom of the screen up to the held item's name. Fixed, so extra rows of hearts do not shift the group. */
     private static final int WIDTH=182,HEIGHT=59;
     private static final Set<Identifier> ROOTS=Set.of(VanillaHudElements.HOTBAR,VanillaHudElements.ARMOR_BAR,

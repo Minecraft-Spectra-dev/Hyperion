@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ShotGrabMixin {
     @Inject(method="grab(Lnet/minecraft/client/Minecraft;Z)V",at=@At("HEAD"),cancellable=true)
     private static void hyperion$defer(Minecraft mc,boolean panorama,CallbackInfo ci){
-        if(ShotPrivacy.defer(mc,panorama))ci.cancel();
+        if(ShotPrivacy.defer(mc,()->Screenshot.grab(mc,panorama)))ci.cancel();
     }
 }

@@ -1007,8 +1007,10 @@ public final class PanelScreen extends PanelPage {
         float x=cardX(i)+(i%2==0?CW+7:-387);
         float y=Math.clamp(cardY(i)+9,34,H-h-32)+6*(1-tipT);
         float a=c.alpha;
-        c.alpha*=tipT;
+        // Cover the card beneath the hint before fading in the second set of labels.
+        c.alpha=a*smooth(clamp(tipT*1.8f));
         c.draw("hint",x-18,y-18,416,h+36);
+        c.alpha=a*smooth(clamp((tipT-.55f)/.45f));
         c.text(oldTip.name(),x+19,y+23,16,true,BODY);
         for(int j=0;j<lines.size();j++)c.text(lines.get(j),x+19,y+48+22*j,15,false,0xd8d8d8);
         c.alpha=a;
