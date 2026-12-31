@@ -31,7 +31,8 @@ abstract class GuiBoundsMixin {
         //$$ target="Lnet/minecraft/client/gui/navigation/ScreenRectangle;transformMaxBounds(Lorg/joml/Matrix3x2f;)Lnet/minecraft/client/gui/navigation/ScreenRectangle;"))
     //$$ private static ScreenRectangle hyperion$bounds(ScreenRectangle area,Matrix3x2f pose,Operation<ScreenRectangle> original){
     //#endif
-        return GuiBounds.of(area,pose,original.call(area,pose));
+        // Call through, not Operation.call: on 1.21.11 that hands back an empty rectangle and the draw is clipped away.
+        return GuiBounds.of(area,pose,area.transformMaxBounds(pose));
     }
 }
 //#endif
