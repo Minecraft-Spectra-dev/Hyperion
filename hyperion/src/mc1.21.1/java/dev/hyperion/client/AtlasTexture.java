@@ -9,11 +9,15 @@ import java.nio.ByteBuffer;
 import static org.lwjgl.opengl.GL11.*;
 
 class AtlasTexture extends AbstractTexture {
+    private final boolean mipped;
     AtlasTexture(ResourceLocation id,int size,int levels){
+        mipped=levels>1;
         TextureUtil.prepareImage(getId(),levels-1,size,size);
         setFilter(true,levels>1);
         Minecraft.getInstance().getTextureManager().register(id,this);
     }
+    /** Vanilla text asks for nearest sampling, which removes the smooth edges of reduced glyphs. */
+    @Override public void setFilter(boolean blur,boolean mipmap){super.setFilter(true,mipped);}
     @Override public void load(ResourceManager resources){}
     void uploadBytes(ByteBuffer bytes,int level,int x,int y,int w,int h){
         bind();
