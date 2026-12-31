@@ -1,0 +1,370 @@
+package dev.hyperion.client;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import net.fabricmc.loader.api.*;
+import net.fabricmc.loader.api.metadata.version.VersionPredicate;
+import org.objectweb.asm.*;
+import org.objectweb.asm.tree.*;
+import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.extensibility.*;
+import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
+import org.spongepowered.asm.mixin.transformer.ext.*;
+import org.slf4j.*;
+
+/**
+ * Logs which supported mods were found and whether our mixins took effect.
+ * With debug=true in hyperion.properties, every failure also gets a file with its cause and stack trace.
+ * It runs while classes are being transformed, so it must never touch a Minecraft class.
+ */
+public final class Diagnostics {
+    private enum State {
+        FAILED("应用时出错","error"),TARGET("目标类不存在","class not found"),METHOD("目标方法不存在","method not found"),
+        POINT("找不到注入点","injection point not found"),WAITING("目标类尚未加载","waiting"),APPLIED("已注入","injected"),
+        SKIPPED("主动停用","skipped"),ABSENT("未安装对应模组","not found");
+        final String text,english;
+        State(String text,String english){this.text=text;this.english=english;}
+        boolean problem(){return ordinal()<=POINT.ordinal();}
+    }
+    private record Hook(String name,String kind,List<String> methods,List<String> points){}
+    private static final class Entry {
+        final String name,mod;
+        final boolean accessor;
+        final Set<String> targets=new LinkedHashSet<>(),done=new HashSet<>();
+        final List<Hook> hooks=new ArrayList<>();
+        State state=State.WAITING;
+        String note="";
+        Entry(String name,String mod,ClassNode node){
+            this.name=name;this.mod=mod;
+            accessor=(node.access&Opcodes.ACC_INTERFACE)!=0;
+        }
+        String shortName(){return name.substring(PACKAGE.length());}
+    }
+    private static final String PACKAGE="dev.hyperion.client.mixin.";
+    private static final String MERGED="Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
+    private static final int LIMIT=200;
+    private static final Logger logger=LoggerFactory.getLogger("Hyperion");
+    private static void info(String message,Object... args){logger.info("[Hyperion] "+message,args);}
+    private static void warn(String message,Object... args){logger.warn("[Hyperion] "+message,args);}
+    /** Null unless debugging. */
+    private static final Path folder=folder();
+    private static final Map<String,Entry> entries=new TreeMap<>();
+    private static final Set<String> watched=new HashSet<>();
+    /** Supported mods and what was found of them. */
+    private static final Map<String,String> mods=new LinkedHashMap<>();
+    private static final Set<String> links=new LinkedHashSet<>();
+    private static final Set<String> files=new HashSet<>();
+    private static boolean started;
+    private Diagnostics(){}
+
+    private static Path folder(){
+        var loader=FabricLoader.getInstance();
+        var file=loader.getConfigDir().resolve("hyperion.properties");
+        if(Files.notExists(file))return null;
+        var config=new Properties();
+        try(var reader=Files.newBufferedReader(file,StandardCharsets.UTF_8)){config.load(reader);}
+        catch(IOException|IllegalArgumentException e){return null;}
+        if(!"true".equalsIgnoreCase(config.getProperty("debug","").strip()))return null;
+        return loader.getGameDir().resolve("logs/hyperion")
+            .resolve(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss")));
+    }
+
+    /** Called by the mixin plugins, before any mixin is prepared. */
+    static synchronized void start(){
+        if(started)return;
+        started=true;
+        try{
+            if(folder!=null){
+                Files.createDirectories(folder);
+                info("Debug mode is on, reports are in {}",folder);
+            }
+            discover();
+            for(var container:FabricLoader.getInstance().getModContainer("hyperion").orElseThrow().getRootPaths()){
+                var root=container.resolve("dev/hyperion/client/mixin");
+                if(Files.notExists(root))continue;
+                try(var tree=Files.walk(root)){
+                    for(var path:(Iterable<Path>)tree.filter(p->p.toString().endsWith(".class"))::iterator)read(Files.readAllBytes(path));
+                }
+            }
+            Mixins.registerErrorHandlerClass(Errors.class.getName());
+            var transformer=(IMixinTransformer)MixinEnvironment.getDefaultEnvironment().getActiveTransformer();
+            ((Extensions)transformer.getExtensions()).add(new Applied());
+            for(var entry:entries.values()){
+                watched.addAll(entry.targets);
+                locate(entry);
+            }
+            summary();
+        }catch(IOException|RuntimeException|LinkageError e){warn("Could not check the integrations",e);}
+    }
+    /** The ranges in fabric.mod.json only affect this report. A mod outside of them is still tried. */
+    private static void discover(){
+        var absent=new ArrayList<String>();
+        var loader=FabricLoader.getInstance();
+        var ranges=loader.getModContainer("hyperion").orElseThrow().getMetadata().getCustomValue("hyperion:integrations");
+        if(ranges==null)return;
+        for(var item:ranges.getAsObject()){
+            String id=item.getKey(),range=item.getValue().getAsString();
+            var container=loader.getModContainer(id);
+            if(container.isEmpty()){mods.put(id,"not found");absent.add(id);continue;}
+            var version=container.get().getMetadata().getVersion();
+            boolean supported=true;
+            try{supported=VersionPredicate.parse(range).test(version);}
+            catch(VersionParsingException e){warn("Invalid version range {} for {}",range,id);}
+            if(supported){
+                mods.put(id,"found "+version.getFriendlyString());
+                info("found: {} {}",id,version.getFriendlyString());
+            }else{
+                mods.put(id,"unsupported version "+version.getFriendlyString()+", needs "+range);
+                warn("unsupported version: {} {}, needs {}. Trying anyway",id,version.getFriendlyString(),range);
+            }
+        }
+        if(!absent.isEmpty())info("not found: {}",String.join(", ",absent));
+    }
+
+    private static void read(byte[] bytes){
+        var node=new ClassNode();
+        new ClassReader(bytes).accept(node,ClassReader.SKIP_CODE|ClassReader.SKIP_FRAMES);
+        var mixin=find(node.visibleAnnotations,node.invisibleAnnotations,"Lorg/spongepowered/asm/mixin/Mixin;");
+        if(mixin==null)return;
+        var name=node.name.replace('/','.');
+        var entry=new Entry(name,CompatMixinPlugin.owner(name.substring(PACKAGE.length())),node);
+        for(Object type:list(value(mixin,"value")))entry.targets.add(((Type)type).getClassName());
+        for(Object type:list(value(mixin,"targets")))entry.targets.add(type.toString().replace('/','.'));
+        for(var method:node.methods){
+            for(var annotations:Arrays.asList(method.visibleAnnotations,method.invisibleAnnotations)){
+                if(annotations==null)continue;
+                for(var a:annotations){
+                    if(!a.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/")&&
+                        !a.desc.startsWith("Lcom/llamalad7/mixinextras/injector/"))continue;
+                    var methods=new ArrayList<String>();
+                    for(Object target:list(value(a,"method")))methods.add(target.toString());
+                    var points=new ArrayList<String>();
+                    for(Object at:list(value(a,"at")))if(at instanceof AnnotationNode point){
+                        var target=value(point,"target");
+                        points.add(value(point,"value")+(target==null?"":" "+target));
+                    }
+                    entry.hooks.add(new Hook(method.name,a.desc.substring(a.desc.lastIndexOf('/')+1,a.desc.length()-1),methods,points));
+                }
+            }
+        }
+        entries.put(name,entry);
+    }
+
+    /** A pseudo mixin ignores a missing target without any error, so look for the class files first. */
+    private static void locate(Entry entry){
+        var loader=FabricLoader.getInstance();
+        if(!entry.mod.isEmpty()&&!loader.isModLoaded(entry.mod)){entry.state=State.ABSENT;return;}
+        var missing=new ArrayList<String>();
+        for(var target:entry.targets)if(!exists(target))missing.add(target);
+        if(missing.isEmpty())return;
+        var detail=new StringBuilder();
+        for(var target:missing){
+            detail.append("缺少的类：").append(target).append('\n');
+            for(var other:similar(entry.mod,target))detail.append("  同名的类：").append(other).append('\n');
+        }
+        entry.done.addAll(missing);
+        problem(entry,State.TARGET,String.join(", ",missing),detail.toString(),null);
+    }
+    private static boolean exists(String type){
+        return Diagnostics.class.getClassLoader().getResource(type.replace('.','/')+".class")!=null;
+    }
+    private static List<String> similar(String mod,String type){
+        var found=new ArrayList<String>();
+        var container=FabricLoader.getInstance().getModContainer(mod);
+        if(container.isEmpty())return found;
+        var file=type.substring(type.lastIndexOf('.')+1)+".class";
+        for(var root:container.get().getRootPaths())try(var tree=Files.walk(root)){
+            tree.filter(p->p.getFileName()!=null&&p.getFileName().toString().equals(file)).limit(5)
+                .forEach(p->found.add(root.relativize(p).toString().replace('\\','/').replace('/','.').replaceFirst("\\.class$","")));
+        }catch(IOException|UncheckedIOException ignored){}
+        return found;
+    }
+
+    static synchronized void skipped(String mixin,String reason){
+        var entry=started?entries.get(mixin):null;
+        if(entry==null||entry.state!=State.WAITING)return;
+        entry.state=State.SKIPPED;entry.note=reason;
+        summary();
+    }
+
+    /** A failed optional injector is still merged, but nothing calls it. */
+    private static void check(ClassNode node){
+        var type=node.name.replace('/','.');
+        if(!watched.contains(type))return;
+        boolean changed=false;
+        for(var entry:entries.values()){
+            if(!entry.targets.contains(type)||entry.state==State.SKIPPED||entry.state==State.FAILED
+                ||entry.state==State.ABSENT||!entry.done.add(type))continue;
+            changed=true;
+            if(entry.accessor&&entry.hooks.isEmpty()&&!node.interfaces.contains(entry.name.replace('.','/'))&&!merged(node,entry.name)){
+                problem(entry,State.FAILED,type,"接口没有加到目标类上\n",null);continue;
+            }
+            for(var hook:entry.hooks)if(!called(node,entry.name,hook.name))explain(entry,hook,node);
+            if(entry.state==State.WAITING&&entry.done.containsAll(entry.targets)){
+                entry.state=State.APPLIED;
+                if(!entry.mod.isEmpty())info("injected: {}",entry.shortName());
+            }
+        }
+        if(changed)summary();
+    }
+    private static boolean merged(ClassNode node,String mixin){
+        for(var method:node.methods)if(mixin.equals(origin(method)))return true;
+        return false;
+    }
+    private static String origin(MethodNode method){
+        var mark=find(method.visibleAnnotations,method.invisibleAnnotations,MERGED);
+        return mark==null?null:String.valueOf(value(mark,"mixin"));
+    }
+    private static boolean called(ClassNode node,String mixin,String hook){
+        var names=new HashSet<String>();
+        for(var method:node.methods)
+            if(mixin.equals(origin(method))&&(method.name.equals(hook)||method.name.endsWith("$"+hook)))names.add(method.name+method.desc);
+        for(var method:node.methods)for(var step:method.instructions){
+            if(step instanceof MethodInsnNode call&&call.owner.equals(node.name)&&names.contains(call.name+call.desc))return true;
+            if(step instanceof InvokeDynamicInsnNode dynamic)for(var value:dynamic.bsmArgs)
+                if(value instanceof Handle handle&&handle.getOwner().equals(node.name)&&names.contains(handle.getName()+handle.getDesc()))return true;
+        }
+        return false;
+    }
+    private static void explain(Entry entry,Hook hook,ClassNode node){
+        var own=new ArrayList<MethodNode>();
+        for(var method:node.methods)if(origin(method)==null)own.add(method);
+        var matching=new ArrayList<MethodNode>();
+        var named=new ArrayList<MethodNode>();
+        for(var selector:hook.methods){
+            var s=selector.startsWith("L")&&selector.indexOf(';')>0&&(selector.indexOf('(')<0||selector.indexOf(';')<selector.indexOf('('))?
+                selector.substring(selector.indexOf(';')+1):selector;
+            int split=s.indexOf('(');
+            var name=(split<0?s:s.substring(0,split)).replaceAll("[*+]$|\\{.*}$","");
+            for(var method:own)if(method.name.equals(name)){
+                named.add(method);
+                if(split<0||method.desc.equals(s.substring(split)))matching.add(method);
+            }
+        }
+        var detail=new StringBuilder("目标类：").append(node.name.replace('/','.')).append("\n注入：@").append(hook.kind).append(' ')
+            .append(hook.name).append("\n要找的方法：").append(String.join(", ",hook.methods)).append("\n要找的位置：")
+            .append(String.join(", ",hook.points)).append('\n');
+        if(matching.isEmpty()){
+            detail.append(named.isEmpty()?"目标类现有的方法：\n":"方法名还在，参数或返回值变了：\n");
+            int count=0;
+            for(var method:named.isEmpty()?own:named){
+                if(++count>LIMIT){detail.append("  ……\n");break;}
+                detail.append("  ").append(method.name).append(method.desc).append('\n');
+            }
+        }else for(var method:matching){
+            detail.append(method.name).append(method.desc).append(" 中现有的调用：\n");
+            int count=0;
+            for(var step:method.instructions)if(step instanceof MethodInsnNode call){
+                if(++count>LIMIT){detail.append("  ……\n");break;}
+                detail.append("  L").append(call.owner).append(';').append(call.name).append(call.desc).append('\n');
+            }
+        }
+        problem(entry,matching.isEmpty()?State.METHOD:State.POINT,hook.name,detail.toString(),null);
+    }
+
+    private static synchronized void error(IMixinInfo info,String target,Throwable error){
+        if(info==null)return;
+        var entry=entries.get(info.getClassName());
+        if(entry==null)return;
+        problem(entry,State.FAILED,target==null?"准备阶段":target,"",error);
+        summary();
+    }
+    private static void problem(Entry entry,State state,String subject,String detail,Throwable error){
+        if(state.ordinal()<entry.state.ordinal())entry.state=state;
+        // Nothing was thrown for a skipped injection, so record who made the game load the class.
+        if(error==null)error=new IllegalStateException(state.text+"："+subject);
+        var file=write(entry.shortName(),state.text+"："+subject,"Mixin："+entry.name+"\n"+mod(entry.mod)+detail,error);
+        entry.note+=(entry.note.isEmpty()?"":"；")+subject+(file==null?"":"（"+file+"）");
+        warn("injection failed: {}, {}: {}{}",entry.shortName(),state.english,subject,
+            folder==null?". Set debug=true in config/hyperion.properties for details":"");
+    }
+
+    /** Integrations that use reflection instead of mixins. */
+    static synchronized void link(Throwable error){
+        if(!started||folder==null)return;
+        var place="Unknown";
+        for(var frame:error.getStackTrace()){
+            var name=frame.getClassName();
+            if(!name.startsWith("dev.hyperion.client.")||name.startsWith(HyperionClient.class.getName()))continue;
+            place=name.substring("dev.hyperion.client.".length()).replaceAll("\\$.*","");
+            break;
+        }
+        var line=place+"："+error;
+        if(links.size()>=LIMIT||!links.add(line))return;
+        write(place,"反射联动失败",line+"\n",error);
+        summary();
+    }
+
+    private static String mod(String id){
+        if(id.isEmpty())return "";
+        var container=FabricLoader.getInstance().getModContainer(id);
+        return "对应模组："+id+" "+(container.isEmpty()?"未安装":container.get().getMetadata().getVersion().getFriendlyString())+"\n";
+    }
+    private static String write(String name,String title,String detail,Throwable error){
+        if(folder==null)return null;
+        var base=name.replaceAll("[^A-Za-z0-9_.-]","_");
+        var file=base+".txt";
+        for(int i=2;!files.add(file);i++)file=base+"-"+i+".txt";
+        var text=new StringWriter();
+        error.printStackTrace(new PrintWriter(text,true));
+        try{Files.writeString(folder.resolve(file),title+"\n\n"+detail+"\n堆栈：\n"+text);return file;}
+        catch(IOException e){warn("Could not write {}",file,e);return null;}
+    }
+    private static void summary(){
+        if(folder==null)return;
+        var out=new StringBuilder("Hyperion 联动诊断\n\n");
+        for(var id:List.of("hyperion","minecraft","fabricloader","fabric-api"))FabricLoader.getInstance().getModContainer(id)
+            .ifPresent(c->out.append(id).append(' ').append(c.getMetadata().getVersion().getFriendlyString()).append('\n'));
+        out.append("java ").append(System.getProperty("java.version")).append("\n\n联动的模组\n");
+        mods.forEach((id,status)->out.append("  ").append(id).append("：").append(status).append('\n'));
+        for(var state:State.values()){
+            var lines=new ArrayList<String>();
+            for(var entry:entries.values())if(entry.state==state)
+                lines.add("  "+entry.shortName()+(entry.note.isEmpty()?"":"："+entry.note));
+            if(lines.isEmpty())continue;
+            out.append(state.problem()?"\n[失败] ":"\n").append(state.text).append(' ').append(lines.size()).append('\n')
+                .append(String.join("\n",lines)).append('\n');
+        }
+        if(!links.isEmpty())out.append("\n[失败] 反射联动 ").append(links.size()).append("\n  ").append(String.join("\n  ",links)).append('\n');
+        try{Files.writeString(folder.resolve("summary.txt"),out);}
+        catch(IOException e){warn("Could not write the summary",e);}
+    }
+
+    private static List<?> list(Object value){return value==null?List.of():value instanceof List<?> all?all:List.of(value);}
+    private static Object value(AnnotationNode annotation,String key){
+        if(annotation.values!=null)for(int i=0;i<annotation.values.size();i+=2)
+            if(annotation.values.get(i).equals(key))return annotation.values.get(i+1);
+        return null;
+    }
+    private static AnnotationNode find(List<AnnotationNode> visible,List<AnnotationNode> invisible,String type){
+        for(var annotations:Arrays.asList(visible,invisible))if(annotations!=null)
+            for(var annotation:annotations)if(annotation.desc.equals(type))return annotation;
+        return null;
+    }
+
+    /** Created by Mixin from its name. It only watches and keeps the decision of the config. */
+    public static final class Errors implements IMixinErrorHandler {
+        @Override public ErrorAction onPrepareError(IMixinConfig config,Throwable error,IMixinInfo mixin,ErrorAction action){
+            error(mixin,null,error);return action;
+        }
+        @Override public ErrorAction onApplyError(String target,Throwable error,IMixinInfo mixin,ErrorAction action){
+            error(mixin,target,error);return action;
+        }
+    }
+    private static final class Applied implements IExtension {
+        @Override public boolean checkActive(MixinEnvironment environment){return true;}
+        @Override public void preApply(ITargetClassContext context){}
+        @Override public void postApply(ITargetClassContext context){}
+        /** Runs last, once MixinExtras has added its calls as well. */
+        @Override public void export(MixinEnvironment environment,String name,boolean force,ClassNode node){
+            synchronized(Diagnostics.class){
+                try{check(node);}
+                catch(RuntimeException|LinkageError e){warn("Could not check {}",name,e);}
+            }
+        }
+    }
+}

@@ -192,6 +192,7 @@ public final class HyperionClient implements ClientModInitializer {
     }
     static void report(Throwable error){
         System.getLogger("Hyperion").log(System.Logger.Level.WARNING,"Hyperion client integration",error);
+        Diagnostics.link(error);
     }
     static void show(Minecraft mc,Screen parent){
         //#if MC>=26_02_00
