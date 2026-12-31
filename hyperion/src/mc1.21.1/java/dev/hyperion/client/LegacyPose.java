@@ -20,8 +20,12 @@ record LegacyPose(PoseStack stack){
         float x0=m.m30()+left*m.m00(),x1=m.m30()+right*m.m00();
         float y0=m.m31()+top*m.m11(),y1=m.m31()+bottom*m.m11();
         g.flush();
+        // From 1.21.4 the game applies the pose itself.
+        g.pose().pushPose();
+        g.pose().setIdentity();
         g.enableScissor((int)Math.floor(Math.min(x0,x1)),(int)Math.floor(Math.min(y0,y1)),
             (int)Math.ceil(Math.max(x0,x1)),(int)Math.ceil(Math.max(y0,y1)));
+        g.pose().popPose();
     }
     static void unclip(GuiGraphics g){g.flush();g.disableScissor();}
     Matrix3x2f projected(){
