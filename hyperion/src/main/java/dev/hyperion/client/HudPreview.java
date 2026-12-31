@@ -3,6 +3,7 @@ package dev.hyperion.client;
 import java.util.*;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Items;
@@ -98,7 +99,7 @@ final class HudPreview {
             c.g.pose().scale(b.zoom()/k);
             c.sliced("hudBg",0,0,w,h,10,0x171a1c,.96f);
             c.sliced("hudRim",0,0,w,h,10,accent,.34f);
-            c.icon(waiting?"eyeHint":"info",27,h/2,19,accent);
+            c.icon(waiting?"clock":"info",27,h/2,19,accent);
             c.bounded(title(b.key()),45,22,14,true,Canvas.BODY,w-58);
             c.bounded(tr(waiting?"hyperion.layout.capture.waiting_detail":"hyperion.layout.capture.measured_detail"),
                 45,43,12,false,waiting?Canvas.SUB:Canvas.WARM,w-58);
@@ -213,7 +214,8 @@ final class HudPreview {
                 sprite(c,"hud/hotbar_selection",-1,36,24,23);
                 int x=3;
                 for(var item:List.of(Items.DIAMOND_SWORD,Items.DIAMOND_PICKAXE,Items.BOW,Items.GOLDEN_APPLE,Items.TORCH)){
-                    c.g.fakeItem(item.getDefaultInstance(),x,40);
+                    // Items have no components until the first world since the game started.
+                    if(BuiltInRegistries.ITEM.wrapAsHolder(item).areComponentsBound())c.g.fakeItem(item.getDefaultInstance(),x,40);
                     x+=20;
                 }
             }

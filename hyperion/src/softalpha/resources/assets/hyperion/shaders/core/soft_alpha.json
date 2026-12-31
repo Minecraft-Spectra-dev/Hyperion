@@ -1,4 +1,5 @@
 {
+  "blend": {"func":"add","srcrgb":"srcalpha","dstrgb":"1-srcalpha"},
   "vertex": "hyperion:soft_alpha",
   "fragment": "hyperion:soft_alpha",
   "attributes": ["Position", "UV0", "Color"],

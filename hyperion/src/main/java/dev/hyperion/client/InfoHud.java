@@ -313,7 +313,7 @@ final class InfoHud {
         float reserve=0;
         if(settings.enabled("effects")&&!settings.enabled("detailed")&&!effects.isEmpty()&&!current.pins.containsKey(HudPlaces.EFFECTS))
             reserve=(effects.stream().anyMatch(e->!e.getEffect().value().isBeneficial())?52:27)/scale(mc);
-        if(editing&&!current.pins.containsKey(HudPlaces.EFFECTS))reserve=Math.max(reserve,27/scale(mc));
+        if(editing&&vanillaEffects(mc)&&!current.pins.containsKey(HudPlaces.EFFECTS))reserve=Math.max(reserve,27/scale(mc));
         if(right)stack+=reserve;
         for(String key:keys){
             List<Row> rows=groups.get(key);

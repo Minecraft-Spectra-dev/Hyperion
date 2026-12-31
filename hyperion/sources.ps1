@@ -154,6 +154,7 @@ function Get-HyperionSources {
             'net/minecraft/client/renderer/state/gui/'='net/minecraft/client/gui/render/state/'
             'c.g.centeredText('="c.g.drawCenteredString("
             'c.g.fakeItem('="c.g.renderItem("
+            'if(BuiltInRegistries.ITEM.wrapAsHolder(item).areComponentsBound())'=''
             'method="extractTextureOverlay"'='method="renderTextureOverlay"'
         }
     }
@@ -394,6 +395,10 @@ function Get-HyperionSources {
             }
         }
         if($classicKeys -and !$immediate){
+            if($item.Key.EndsWith('/HudSnapshot.java')){
+                # Tiled sprites are submitted as separate blits before 1.21.9.
+                $text=$text -creplace '(?ms)^ +case TiledBlitRenderState b -> .*?;\r?\n',''
+            }
             if($item.Key.EndsWith('/MteBridge.java')){
                 $text=$text.Replace('import dev.hyperion.client.mixin.BuilderAccess;','').Replace('BuilderAccess','LegacyBuilder')
             }
