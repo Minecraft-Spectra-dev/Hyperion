@@ -270,7 +270,7 @@ Hyperion 不包含运行库。VoxLumen 负责硬件支持、下载源、文件�
 
 从 Minecraft 1.21.6 起，编辑器会读取 Fabric 注册的 HUD 图层。即使组件尚未显示，或打开设置后自动隐藏，也可以从图层列表或用 Tab 选中，移动、缩放并保存。旁观菜单和试玩计时等低频预览在选中时展开。界面空间较小时，可以从列表调出玩家列表、标题与副标题。
 
-暂时隐藏的组件优先重绘本次游戏中记录的文字、物品、贴图和进度条。预览仅缓存在内存中，切换世界时清空，失效贴图会自动淘汰，隐私截图会略过编辑器。原版组件使用游戏贴图和示例数据。第三方图层不会用猜测的样式冒充真实界面。尚未在游戏中绘制过时，选中后会显示「等待采集」提示；让该内容在正常游戏画面中出现一次，Hyperion 就会自动记录可支持的文字、物品、贴图和进度条。无需重复调用其他模组的绘制回调。若组件使用了不支持缓存的自定义绘制，列表会标为「仅测尺寸」，仍可按实测边界移动和缩放，但无法显示外观快照。部分状态栏、Boss 栏或提示只会在特定情境出现，可以先回到游戏触发一次，再打开编辑器。
+暂时隐藏的组件优先重绘本次游戏中记录的文字、物品、贴图和进度条。预览仅缓存在内存中，切换世界时清空，失效贴图会自动淘汰，隐私截图会略过编辑器。原版组件使用游戏贴图和示例数据。第三方图层不会用猜测的样式冒充真实界面。模组为[布局编辑器提供的示例](#接入其他模组的-hud)会在采集之前显示。没有示例且尚未在游戏中绘制过时，选中后会显示「等待采集」提示；让该内容在正常游戏画面中出现一次，Hyperion 就会自动记录可支持的文字、物品、贴图和进度条。无需重复调用其他模组的绘制回调。若组件使用了不支持缓存的自定义绘制，列表会标为「仅测尺寸」，仍可按实测边界移动和缩放，但无法显示外观快照。部分状态栏、Boss 栏或提示只会在特定情境出现，可以先回到游戏触发一次，再打开编辑器。
 
 以下内容不接管：准星、南瓜头等全屏效果、睡眠遮罩，聊天栏（移动后链接的点击位置会对不上），以及随世界移动的路径点。含有地图、实体模型等画中画内容的元素会自动识别并跳过，因为这类画面不跟随位移，移动后会散开。不使用 Fabric 接口的模组，例如 MiniHUD，也不在编辑器里。
 
@@ -344,6 +344,27 @@ public final class MySettings implements HyperionSettings {
 ```
 
 Hyperion 不保存这些值，也不直接改写其他模组的配置文件。读取、写入和存盘都由该模组提供的函数完成。
+
+### 接入其他模组的 HUD
+
+在屏幕上显示内容的模组，可以为布局编辑器提供预览。用 Fabric 的 `HudElementRegistry` 注册的组件本来就能移动和缩放，但在游戏中显示过一次之前，编辑器不知道它的位置、大小和外观。在 `fabric.mod.json` 声明客户端入口点 `hyperion:hud`，实现 `dev.hyperion.api.HyperionHud`，即可在显示之前预览和调整。每个组件使用一个入口点，`id` 与注册时一致。
+
+```java
+public final class MyHud implements HyperionHud {
+    @Override public Identifier id() { return Identifier.fromNamespaceAndPath("mymod", "status"); }
+    @Override public String title() { return "状态"; }
+    @Override public int width() { return 90; }
+    @Override public int height() { return 30; }
+    @Override public int x(int screenWidth) { return 10; }
+    @Override public int y(int screenHeight) { return screenHeight - 80; }
+    @Override public void preview(GuiGraphicsExtractor graphics) {
+        graphics.fill(0, 0, 90, 30, 0xff204060);
+        graphics.text(Minecraft.getInstance().font, "示例", 6, 11, -1);
+    }
+}
+```
+
+`x`、`y` 是默认位置，所有数值使用界面缩放后的像素。预览从 `0, 0` 画起，请使用固定的示例内容。组件显示过之后，编辑器改用实测的位置、大小和采集到的画面，无法采集画面时仍使用示例。示例报错时只停用这一份示例，不影响其他组件。「隐私模式」下也会显示示例，请不要画出玩家的真实信息。位置和缩放由 Hyperion 保存，不会写入该模组的配置。只有 Hyperion 会读取这个入口点，没有安装 Hyperion 时不会加载这个类。
 
 ## 构建
 

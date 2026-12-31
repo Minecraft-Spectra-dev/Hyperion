@@ -183,6 +183,8 @@ public final class HudPlaces {
             String name=UiLang.tr("layout.game."+id.getPath());
             return name.startsWith("layout.game.")?path:name;
         }
+        String given=HudSamples.title(key);
+        if(given!=null)return given;
         return FabricLoader.getInstance().getModContainer(id.getNamespace())
             .map(mod->mod.getMetadata().getName()).orElse(id.getNamespace())+" · "+path;
     }

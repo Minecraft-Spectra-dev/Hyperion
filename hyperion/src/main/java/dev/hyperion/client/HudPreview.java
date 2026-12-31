@@ -12,11 +12,12 @@ import static net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements
 
 /** Examples for layers which have never rendered. All dimensions here are GUI pixels. */
 final class HudPreview {
-    enum CaptureState { LIVE, CAPTURED, MEASURED, WAITING }
+    enum CaptureState { LIVE, CAPTURED, SAMPLE, MEASURED, WAITING }
     private HudPreview(){}
     static CaptureState captureState(String key){
         if(live(key))return CaptureState.LIVE;
         if(HudSnapshot.has(key))return CaptureState.CAPTURED;
+        if(HudSamples.has(key))return CaptureState.SAMPLE;
         return measured(key)==null?CaptureState.WAITING:CaptureState.MEASURED;
     }
     static String captureLabel(String key){
@@ -26,6 +27,7 @@ final class HudPreview {
         return UiLang.tr(switch(state){
             case LIVE -> "layout.capture.live";
             case CAPTURED -> "layout.capture.captured";
+            case SAMPLE -> "panel.preview";
             case MEASURED -> "layout.capture.measured";
             case WAITING -> "layout.capture.waiting";
         });
@@ -61,7 +63,7 @@ final class HudPreview {
     static boolean visible(Box b,HudLayout draft,String selected,int width,int height){
         String key=b.key();
         if(key.equals(selected)||live(key))return true;
-        if(HudPlaces.thirdParty(key))return HudSnapshot.has(key);
+        if(HudPlaces.thirdParty(key))return HudSnapshot.has(key)||HudSamples.has(key);
         if(draft.pins.containsKey(key))return true;
         return switch(key){
             case "minecraft:spectator_menu","minecraft:spectator_tooltip" -> false;
@@ -73,19 +75,21 @@ final class HudPreview {
     }
     static void draw(Canvas c,Box b,float k,boolean selected){
         if(live(b.key())||HudSnapshot.draw(b,k))return;
-        if(HudPlaces.thirdParty(b.key())){
+        boolean mod=HudPlaces.thirdParty(b.key());
+        var sample=example(b.key(),c.g.guiWidth(),c.g.guiHeight());
+        if(mod&&sample==null){
             if(selected)pending(c,b,k);
             return;
         }
         float w=b.w()*k/b.zoom(),h=b.h()*k/b.zoom();
-        var sample=example(b.key(),0,0);
         float sw=sample==null?110:sample.w(),sh=sample==null?22:sample.h();
         c.translate(b.x(),b.y());
         try{
             c.g.pose().scale(b.zoom()/k);
             float fit=Math.min(w/sw,h/sh);
             c.g.pose().translate((w-sw*fit)/2,(h-sh*fit)/2).scale(fit);
-            paint(c,b.key(),(int)sw,(int)sh);
+            if(mod)HudSamples.draw(b.key(),c.g);
+            else paint(c,b.key(),(int)sw,(int)sh);
         }finally{c.restore();}
     }
     /** An uncaptured mod layer stays selectable without showing a fabricated copy of its UI. */
@@ -117,7 +121,7 @@ final class HudPreview {
             case "minecraft:spectator_menu" -> new Area(w/2-91,h-23,182,22);
             case "minecraft:spectator_tooltip" -> new Area(w/2-70,h-37,140,11);
             case "minecraft:demo_timer" -> new Area(w-111,30,108,11);
-            default -> null;
+            default -> HudSamples.area(key,w,h);
         };
     }
     private static void sprite(Canvas c,String id,int x,int y,int w,int h){

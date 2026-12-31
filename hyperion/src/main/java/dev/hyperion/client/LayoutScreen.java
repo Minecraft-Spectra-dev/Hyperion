@@ -292,6 +292,7 @@ final class LayoutScreen extends ClientScreen {
             c.icon(active?"check":thirdParty?switch(capture){
                 case LIVE -> "eye";
                 case CAPTURED -> "saved";
+                case SAMPLE -> "layers";
                 case MEASURED -> "info";
                 case WAITING -> "clock";
             }:sample?"layers":"layout",x+26,cy,17,active?accent:thirdParty&&capture==HudPreview.CaptureState.MEASURED?WARM:SUB);
