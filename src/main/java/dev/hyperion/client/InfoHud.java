@@ -3,7 +3,7 @@ package dev.hyperion.client;
 import dev.hyperion.client.mixin.BossBarAccess;
 //#if MC>=1_21_06
 import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
-//#else
+//#elseif MC<1_21_02
 //$$ import com.mojang.blaze3d.systems.RenderSystem;
 //$$ import org.lwjgl.opengl.GL11;
 //#endif
@@ -607,15 +607,18 @@ final class InfoHud {
             //$$ LegacyPose.of(g).popMatrix();
             //#endif
             ModernText.flush();
-            //#if MC<1_21_06
-            // Finish before another mod, such as Xaero's Minimap, draws with its own matrix. The game
-            // hands the HUD callbacks a closed depth test, and flushing always opens it again, so put
-            // it back: whatever draws after us must see the state it would have seen.
+            // Finish before another mod, such as Xaero's Minimap, draws with its own matrix.
+            //#if MC<1_21_02
+            // Up to 1.21.1 the flush opens the depth test whatever it was, and the game hands the HUD
+            // callbacks a closed one, so put it back: whatever draws after us sees the state it expects.
             //$$ if(drew){
                 //$$ boolean depth=GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
                 //$$ g.flush();
                 //$$ if(depth)RenderSystem.enableDepthTest();else RenderSystem.disableDepthTest();
             //$$ }
+            //#elseif MC<1_21_06
+            // From 1.21.2 the flush only ends the batch, and 1.21.5 moved the depth test to the pipelines.
+            //$$ if(drew)g.flush();
             //#endif
         }
     }
