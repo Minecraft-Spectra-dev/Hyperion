@@ -13,7 +13,13 @@ public final class GuiBounds {
     /** Set while Canvas submits an element. Everything else keeps the bounds of the game. */
     static boolean exact;
     public static ScreenRectangle of(ScreenRectangle area,Matrix3x2fc pose,ScreenRectangle original){
-        if(!exact)return original;
+        if(exact)return measure(area,pose);
+        // Keep whatever the rest of the chain decided, unless an element with a size lost it:
+        // from 1.21.11 the transform takes the interface type and the chain can hand back nothing.
+        if(original!=null&&(original.width()>0&&original.height()>0||area.width()<=0||area.height()<=0))return original;
+        return measure(area,pose);
+    }
+    private static ScreenRectangle measure(ScreenRectangle area,Matrix3x2fc pose){
         float left=Float.MAX_VALUE,top=left,right=-left,bottom=-left;
         for(int i=0;i<4;i++){
             var p=pose.transformPosition(i%2==0?area.left():area.right(),i<2?area.top():area.bottom(),new Vector2f());
