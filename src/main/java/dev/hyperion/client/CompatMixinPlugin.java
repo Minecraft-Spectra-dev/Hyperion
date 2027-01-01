@@ -8,7 +8,11 @@ import org.spongepowered.asm.mixin.extensibility.*;
 public final class CompatMixinPlugin implements IMixinConfigPlugin {
     /** Mixins by config package and the mod they are for. */
     private static final Map<String,Map<String,List<String>>> MIXINS=Map.of(
-        "voxlumen",Map.of("voxlumen",List.of("VoxScreenMixin","VoxPreviewMixin","VoxLibraryMixin","VoxTransferMixin")),
+        "voxlumen",Map.of("voxlumen",List.of("VoxScreenMixin","VoxPreviewMixin","VoxLibraryMixin","VoxTransferMixin"
+            //#if MC>=26_04_00
+            ,"VoxNetworkMixin"
+            //#endif
+        )),
         "malilib",Map.of("malilib",List.of("EffectOffsetMixin")),
         "jade",Map.of("jade",List.of("JadeTagAccess","JadeStyleMixin","JadeBoxMixin","JadeRectAccess")),
         "xaero",Map.of("xaerominimap",List.of("MapPositionMixin","MapLabelsMixin",
