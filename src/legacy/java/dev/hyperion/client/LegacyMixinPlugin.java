@@ -19,5 +19,8 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
     @Override public String getRefMapperConfig(){return null;}
     @Override public void acceptTargets(Set<String> own,Set<String> others){}
     @Override public void preApply(String target,ClassNode node,String mixin,IMixinInfo info){}
-    @Override public void postApply(String target,ClassNode node,String mixin,IMixinInfo info){}
+    /** Only a mixin that got this far is worth checking in the bytecode. */
+    @Override public void postApply(String target,ClassNode node,String mixin,IMixinInfo info){
+        Diagnostics.applied(mixin,target);
+    }
 }

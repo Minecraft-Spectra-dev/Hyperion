@@ -38,7 +38,7 @@ final class Catalog {
         try{
             var action=resolver.get();
             if(action!=null){shortcut(group,key,name,hint,icon,color,action);return true;}
-        }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
+        }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.reportIntegration(id,e);}
         return false;
     }
     static String aliases(String id){
@@ -111,14 +111,14 @@ final class Catalog {
             }
             mods.sort(Comparator.comparing(Mod::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Mod::id));
             for(var mod:mods)shortcut(MODS,"config."+mod.id,mod.name,mod.hint,"puzzle",0x80dacc,ModScreens.config(mod.id));
-        }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
+        }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.reportIntegration("modmenu",e);}
     }
     Catalog(Minecraft mc){
         var loader=FabricLoader.getInstance();
         var opts=mc.options;
         Action list=null;
         if(loader.isModLoaded("modmenu"))try{list=ModScreens.modList();}
-        catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
+        catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.reportIntegration("modmenu",e);}
         modList=list;
         //#if MC>=26_02_00
         link(APPEARANCE,"font_edit","@option.font_edit","@option.font_edit.hint","font",0x89dbbf,s->mc.gui.setScreen(new DetailScreen(s,false)));
@@ -154,7 +154,7 @@ final class Catalog {
                 //#else
                 //$$ shortcut(MODS,"mousetweaks","@option.mousetweaks","@option.mousetweaks.hint","pointer",0x97c5ff,s->mc.setScreen(ctor.newInstance(s)));
                 //#endif
-            }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.report(e);}
+            }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.reportIntegration("mousetweaks",e);}
         }
         optional("super_resolution","@option.super_resolution","@option.super_resolution.hint","gauge",0xb9a6ff,ModScreens::superResolution);
         KeyMapping zoom=HyperionClient.zoom;
@@ -179,13 +179,13 @@ final class Catalog {
                     //#else
                     //$$ "puzzle",0x80dacc,s->mc.setScreen(Objects.requireNonNull(page.create(s))));
                     //#endif
-            }catch(LinkageError|RuntimeException e){HyperionClient.report(e);}
+            }catch(LinkageError|RuntimeException e){HyperionClient.reportIntegration(source.getProvider().getMetadata().getId(),e);}
         }
         for(var source:loader.getEntrypointContainers("hyperion:settings",HyperionSettings.class)){
             try{
                 String mod=source.getProvider().getMetadata().getId();
                 for(var value:source.getEntrypoint().settings())setting(MODS,"mod."+mod+"."+value.id(),value,"puzzle",0x80dacc);
-            }catch(LinkageError|RuntimeException e){HyperionClient.report(e);}
+            }catch(LinkageError|RuntimeException e){HyperionClient.reportIntegration(source.getProvider().getMetadata().getId(),e);}
         }
         if(loader.isModLoaded("modmenu"))configs();
         setting(GAME,"fov",GameOptions.slider("fov",opts.fov(),30,110,70,Catalog::fov),"eye",0x89dbbf);

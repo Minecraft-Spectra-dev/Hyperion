@@ -190,9 +190,14 @@ public final class HyperionClient implements ClientModInitializer {
             //$$ InputConstants.Type.KEYSYM,key,KeyMapping.CATEGORY_MISC));
         //#endif
     }
+    /** Our own failures: configuration, saving, building a screen. */
     static void report(Throwable error){
-        System.getLogger("Hyperion").log(System.Logger.Level.WARNING,"Hyperion client integration",error);
-        Diagnostics.link(error);
+        System.getLogger("Hyperion").log(System.Logger.Level.WARNING,"Hyperion client",error);
+    }
+    /** Only the reflective calls into another mod, so the diagnosis can name it. */
+    static void reportIntegration(String mod,Throwable error){
+        System.getLogger("Hyperion").log(System.Logger.Level.WARNING,"Hyperion integration with "+mod,error);
+        Diagnostics.link(mod,error);
     }
     static void show(Minecraft mc,Screen parent){
         //#if MC>=26_02_00

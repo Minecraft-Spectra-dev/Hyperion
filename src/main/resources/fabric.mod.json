@@ -34,6 +34,8 @@
       "detailabreconst": ">=5.5.0-",
       "voxlumen": "*",
       "modernui": "*",
+      "mezz_config_gui": "*",
+      "iris": "*",
       "mousetweaks": "*",
       "wi_zoom": "*",
       "super_resolution": "*",

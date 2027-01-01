@@ -95,7 +95,7 @@ public final class MteBridge {
     static boolean available(){return !failed;}
     static void report(Throwable error){
         if(error instanceof TextLayoutEngine.UnsupportedRun)return;
-        if(!failed)HyperionClient.report(error);
+        if(!failed)HyperionClient.reportIntegration("modernui",error);
         failed=true;
     }
 
