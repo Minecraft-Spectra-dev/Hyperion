@@ -6,6 +6,8 @@ import java.util.*;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 //#endif
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.VersionParsingException;
+import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 import net.minecraft.client.Minecraft;
 //#if MC>=26_01_00
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -89,10 +91,29 @@ final class DetailArmor {
             return action.run(api);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError e){
             unavailable=true;
-            // Before Detail Armor Bar 5.5 there are no placements to reach, with or without EclipseUI.
-            if(api==null&&installed&&e instanceof ReflectiveOperationException)outdated=true;
+            if(api==null&&installed&&expected(e))outdated=true;
             else HyperionClient.report(e);
             return fallback;
+        }
+    }
+    /**
+     * Two reasons to step aside without a word: the mod is older than the placements, or EclipseUI, which
+     * holds them, is not installed. Anything else means the mod moved and we want to read about it.
+     */
+    private static boolean expected(Throwable e){
+        if(!placeable())return true;
+        if(!(e instanceof ClassNotFoundException||e instanceof NoClassDefFoundError))return false;
+        return String.valueOf(e.getMessage()).replace('/','.').startsWith("dev.eclipseui.");
+    }
+    /** Detail Armor Bar 5.5 brought the placements this reads. */
+    private static boolean placeable(){
+        var mod=FabricLoader.getInstance().getModContainer("detailabreconst");
+        if(mod.isEmpty())return false;
+        try{
+            return VersionPredicate.parse(">=5.5.0-").test(mod.get().getMetadata().getVersion());
+        }catch(VersionParsingException parsing){
+            // An unreadable version says nothing about the placements, so let a failure speak for itself.
+            return true;
         }
     }
 

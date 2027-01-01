@@ -493,7 +493,7 @@
   "hyperion.layout.hotbar": "Hotbar and status",
   "hyperion.layout.detail_durability": "Detail Armor Bar durability",
   "hyperion.layout.detail_armor": "Detail Armor Bar armor",
-  "hyperion.layout.detail_old": "This version of Detail Armor Bar cannot be placed",
+  "hyperion.layout.detail_old": "Hyperion cannot edit the layout of this Detail Armor Bar version",
   "hyperion.layout.auto": "Auto",
   "hyperion.layout.game.spectator_menu": "Spectator menu",
   "hyperion.layout.game.spectator_tooltip": "Spectator hint",
