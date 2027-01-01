@@ -10,8 +10,14 @@ public final class CompatMixinPlugin implements IMixinConfigPlugin {
     @Override public List<String> getMixins(){
         var mixins=new ArrayList<String>();
         var loader=FabricLoader.getInstance();
-        if(vox)return loader.isModLoaded("voxlumen")?List.of("VoxScreenMixin","VoxPreviewMixin",
-            "VoxLibraryMixin","VoxTransferMixin"):List.of();
+        if(vox){
+            if(!loader.isModLoaded("voxlumen"))return List.of();
+            return List.of("VoxScreenMixin","VoxPreviewMixin","VoxLibraryMixin","VoxTransferMixin"
+                //#if MC>=26_04_00
+                ,"VoxNetworkMixin"
+                //#endif
+            );
+        }
         if(malilib)return loader.isModLoaded("malilib")?List.of("EffectOffsetMixin"):List.of();
         if(jade)return loader.isModLoaded("jade")?List.of("JadeTagAccess","JadeStyleMixin","JadeBoxMixin","JadeRectAccess"):List.of();
         if(loader.isModLoaded("xaerominimap"))mixins.addAll(List.of("MapPositionMixin","MapLabelsMixin",
