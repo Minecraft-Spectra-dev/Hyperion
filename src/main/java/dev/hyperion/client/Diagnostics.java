@@ -36,7 +36,20 @@ public final class Diagnostics {
     }
     private record Hook(String name,String kind,List<String> methods,List<String> points,List<String> slices){}
     /** The methods of a target that a selector points at, and those whose name alone still matches. */
-    private record Match(List<MethodNode> matching,List<MethodNode> named){}
+    /** What one selector of a hook found: a plain name takes one method, a wildcard may take several. */
+    private record Found(String selector,List<MethodNode> matching,List<MethodNode> named){}
+    private record Match(List<Found> found){
+        List<MethodNode> matching(){
+            var all=new ArrayList<MethodNode>();
+            for(var one:found)all.addAll(one.matching());
+            return all;
+        }
+        List<MethodNode> named(){
+            var all=new ArrayList<MethodNode>();
+            for(var one:found)all.addAll(one.named());
+            return all;
+        }
+    }
     private static final class Entry {
         final String name,mod;
         final boolean accessor;
@@ -283,15 +296,20 @@ public final class Diagnostics {
             if(entry.accessor&&entry.hooks.isEmpty()&&!node.interfaces.contains(entry.name.replace('.','/'))&&!merged(node,entry.name)){
                 problem(entry,State.FAILED,type,"接口没有加到目标类上\n",null);continue;
             }
-            var own=new ArrayList<MethodNode>();
-            for(var method:node.methods)if(origin(method)==null)own.add(method);
+            var own=targets(node,entry.name);
             for(var hook:entry.hooks){
                 var match=match(hook,own);
-                if(match.matching().isEmpty()){explain(entry,hook,node,match);continue;}
-                var missed=uncalled(node,entry.name,hook,match.matching());
-                if(missed.isEmpty())continue;
-                if(missed.size()==match.matching().size()){explain(entry,hook,node,match);continue;}
-                partial(entry,hook,node,match,missed);
+                var missing=new ArrayList<String>();
+                var present=new ArrayList<MethodNode>();
+                for(var one:match.found()){
+                    if(one.matching().isEmpty())missing.add(one.selector());
+                    else present.addAll(one.matching());
+                }
+                if(present.isEmpty()){explain(entry,hook,node,match);continue;}
+                var missed=uncalled(node,entry.name,hook,present);
+                if(missing.isEmpty()&&missed.isEmpty())continue;
+                if(missing.isEmpty()&&missed.size()==present.size()){explain(entry,hook,node,match);continue;}
+                partial(entry,hook,node,match,missing,missed);
             }
             if(entry.state==State.WAITING&&entry.done.containsAll(entry.targets)){
                 entry.state=State.APPLIED;
@@ -299,6 +317,15 @@ public final class Diagnostics {
             }
         }
         if(changed)summary();
+    }
+    /**
+     * The methods of the target a hook may name. Another mod's overwrite leaves its own merge mark on a
+     * method that is still ours to reach, so only the handlers this mixin brought are not targets.
+     */
+    private static List<MethodNode> targets(ClassNode node,String mixin){
+        var own=new ArrayList<MethodNode>();
+        for(var method:node.methods)if(!mixin.equals(origin(method)))own.add(method);
+        return own;
     }
     private static boolean merged(ClassNode node,String mixin){
         for(var method:node.methods)if(mixin.equals(origin(method)))return true;
@@ -310,19 +337,26 @@ public final class Diagnostics {
     }
     /** Which methods of the target a hook names. One hook can be responsible for several. */
     private static Match match(Hook hook,List<MethodNode> own){
-        var matching=new ArrayList<MethodNode>();
-        var named=new ArrayList<MethodNode>();
+        var found=new ArrayList<Found>();
         for(var selector:hook.methods){
             var s=selector.startsWith("L")&&selector.indexOf(';')>0&&(selector.indexOf('(')<0||selector.indexOf(';')<selector.indexOf('('))?
                 selector.substring(selector.indexOf(';')+1):selector;
             int split=s.indexOf('(');
-            var name=(split<0?s:s.substring(0,split)).replaceAll("[*+]$|\\{.*}$","");
-            for(var method:own)if(method.name.equals(name)){
+            var head=split<0?s:s.substring(0,split);
+            boolean wildcard=head.endsWith("*")||head.endsWith("+")||head.endsWith("}");
+            var name=head.replaceAll("[*+]$|\\{.*}$","");
+            var matching=new ArrayList<MethodNode>();
+            var named=new ArrayList<MethodNode>();
+            for(var method:own){
+                if(wildcard?!method.name.startsWith(name):!method.name.equals(name))continue;
                 named.add(method);
                 if(split<0||method.desc.equals(s.substring(split)))matching.add(method);
+                // Mixin gives a plain name at most one method; only a wildcard may take several.
+                if(!wildcard&&!matching.isEmpty())break;
             }
+            found.add(new Found(selector,matching,named));
         }
-        return new Match(matching,named);
+        return new Match(found);
     }
     /** Target methods that never reach the hook, so one hit cannot hide the rest. */
     private static List<String> uncalled(ClassNode node,String mixin,Hook hook,List<MethodNode> targets){
@@ -332,12 +366,29 @@ public final class Diagnostics {
                 handlers.add(method.name+method.desc);
         var all=new HashMap<String,MethodNode>();
         for(var method:node.methods)all.put(method.name+method.desc,method);
+        var others=new HashSet<String>();
+        for(var method:targets)others.add(method.name+method.desc);
         var missed=new ArrayList<String>();
-        for(var method:targets)if(handlers.isEmpty()||!reaches(node,method,handlers,all))missed.add(method.name+method.desc);
+        for(var method:targets){
+            var self=method.name+method.desc;
+            others.remove(self);
+            if(handlers.isEmpty()||!reaches(node,method,handlers,all,others))missed.add(self);
+            others.add(self);
+        }
         return missed;
     }
-    /** MixinExtras and the compiler both move calls into helpers of the same class, so follow them. */
-    private static boolean reaches(ClassNode node,MethodNode from,Set<String> handlers,Map<String,MethodNode> all){
+    /** A method the compiler or MixinExtras generated. The game's own methods are never a way in. */
+    private static boolean helper(MethodNode method){
+        return (method.access&Opcodes.ACC_SYNTHETIC)!=0||method.name.startsWith("lambda$")
+            ||method.name.contains("$mixinextras$")||origin(method)!=null;
+    }
+    /**
+     * MixinExtras and the compiler both move calls into helpers of the same class, so follow those. An
+     * ordinary call between two methods of the game is not a way in: a target that only reaches the hook
+     * through another target of the same injection still has nothing at its own entry.
+     */
+    private static boolean reaches(ClassNode node,MethodNode from,Set<String> handlers,Map<String,MethodNode> all,
+                                   Set<String> others){
         var seen=new HashSet<String>();
         var queue=new ArrayDeque<MethodNode>();
         queue.add(from);
@@ -347,18 +398,21 @@ public final class Diagnostics {
             for(var step:method.instructions){
                 if(step instanceof MethodInsnNode call&&call.owner.equals(node.name)){
                     if(handlers.contains(call.name+call.desc))return true;
-                    var next=all.get(call.name+call.desc);
-                    if(next!=null)queue.add(next);
+                    step(all,queue,others,call.name+call.desc);
                 }else if(step instanceof InvokeDynamicInsnNode dynamic){
                     for(var value:dynamic.bsmArgs)if(value instanceof Handle handle&&handle.getOwner().equals(node.name)){
                         if(handlers.contains(handle.getName()+handle.getDesc()))return true;
-                        var next=all.get(handle.getName()+handle.getDesc());
-                        if(next!=null)queue.add(next);
+                        step(all,queue,others,handle.getName()+handle.getDesc());
                     }
                 }
             }
         }
         return false;
+    }
+    private static void step(Map<String,MethodNode> all,Deque<MethodNode> queue,Set<String> others,String key){
+        if(others.contains(key))return;
+        var next=all.get(key);
+        if(next!=null&&helper(next))queue.add(next);
     }
     private static StringBuilder wanted(Hook hook,ClassNode node){
         var detail=new StringBuilder("目标类：").append(node.name.replace('/','.')).append("\n注入：@").append(hook.kind).append(' ')
@@ -367,15 +421,26 @@ public final class Diagnostics {
         if(!hook.slices.isEmpty())detail.append("限定的范围：").append(String.join("；",hook.slices)).append('\n');
         return detail;
     }
-    private static void partial(Entry entry,Hook hook,ClassNode node,Match match,List<String> missed){
-        var detail=wanted(hook,node).append("命中 ").append(match.matching().size()-missed.size()).append(" / ")
-            .append(match.matching().size()).append(" 个方法，没有命中的是：\n");
+    private static void partial(Entry entry,Hook hook,ClassNode node,Match match,List<String> missing,List<String> missed){
+        // Count what the hook declared, not what was found: a selector whose method is gone counts too.
+        int lost=missing.size();
+        for(var one:match.found()){
+            if(one.matching().isEmpty())continue;
+            boolean any=false;
+            for(var method:one.matching())if(!missed.contains(method.name+method.desc)){any=true;break;}
+            if(!any)lost++;
+        }
+        int declared=match.found().size();
+        var detail=wanted(hook,node).append("命中 ").append(declared-lost).append(" / ").append(declared)
+            .append(" 个声明，没有命中的是：\n");
+        for(var name:missing)detail.append("  ").append(name).append("（目标方法不存在）\n");
         for(var name:missed)detail.append("  ").append(name).append('\n');
-        problem(entry,State.PARTIAL,hook.name+"（"+String.join(", ",missed)+"）",detail.toString(),null);
+        var names=new ArrayList<String>(missing);
+        names.addAll(missed);
+        problem(entry,State.PARTIAL,hook.name+"（"+String.join(", ",names)+"）",detail.toString(),null);
     }
     private static void explain(Entry entry,Hook hook,ClassNode node,Match match){
-        var own=new ArrayList<MethodNode>();
-        for(var method:node.methods)if(origin(method)==null)own.add(method);
+        var own=targets(node,entry.name);
         var matching=match.matching();
         var named=match.named();
         var detail=wanted(hook,node);
