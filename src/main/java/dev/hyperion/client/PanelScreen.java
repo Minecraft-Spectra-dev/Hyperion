@@ -343,10 +343,22 @@ public final class PanelScreen extends PanelPage {
         if(opened==0)navFrom=navPos=navIndex();
         measure(1,0);
         // Initial texture upload must precede the opening clock on the first visit.
+        //#if MC>=1_21_06
         var tm=minecraft.getTextureManager();
         tm.getTexture(BASE);
         tm.getTexture(GLAZE);
         for(var p:Canvas.pages)tm.getTexture(p);
+        //#elseif MC>=1_21_05
+        // Upload them the way the drawing will: a plain texture here is thrown away at the first draw.
+        //$$ GuiDraw.preload(BASE);
+        //$$ GuiDraw.preload(GLAZE);
+        //$$ for(var p:Canvas.pages)GuiDraw.preload(p);
+        //#else
+        //$$ var tm=minecraft.getTextureManager();
+        //$$ tm.getTexture(BASE);
+        //$$ tm.getTexture(GLAZE);
+        //$$ for(var p:Canvas.pages)tm.getTexture(p);
+        //#endif
         if(opened==0)opened=System.nanoTime();
         lastFrame=System.nanoTime();
     }

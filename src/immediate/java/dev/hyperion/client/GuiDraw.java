@@ -66,9 +66,16 @@ final class GuiDraw {
         Smooth(ResourceLocation id){super(id);}
         @Override public void setFilter(boolean blur,boolean mipmap){super.setFilter(true,false);}
     }
-    private static RenderType layer(ResourceLocation id){
+    /**
+     * Uploads one of our images as the smooth texture the drawing will use. Going through the texture
+     * manager's own getTexture instead would upload a plain one that the first draw then replaces.
+     */
+    static void preload(ResourceLocation id){
         if(id.getNamespace().equals("hyperion")&&id.getPath().startsWith("textures/")&&ready.add(id))
             Minecraft.getInstance().getTextureManager().registerAndLoad(id,new Smooth(id));
+    }
+    private static RenderType layer(ResourceLocation id){
+        preload(id);
         return RenderType.guiTextured(id);
     }
     //#endif
