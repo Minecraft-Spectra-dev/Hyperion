@@ -34,22 +34,6 @@ public final class Diagnostics {
         State(String text,String english){this.text=text;this.english=english;}
         boolean problem(){return ordinal()<=IDLE.ordinal();}
     }
-    private record Hook(String name,String kind,List<String> methods,List<String> points,List<String> slices){}
-    /** The methods of a target that a selector points at, and those whose name alone still matches. */
-    /** What one selector of a hook found: a plain name takes one method, a wildcard may take several. */
-    private record Found(String selector,List<MethodNode> matching,List<MethodNode> named){}
-    private record Match(List<Found> found){
-        List<MethodNode> matching(){
-            var all=new ArrayList<MethodNode>();
-            for(var one:found)all.addAll(one.matching());
-            return all;
-        }
-        List<MethodNode> named(){
-            var all=new ArrayList<MethodNode>();
-            for(var one:found)all.addAll(one.named());
-            return all;
-        }
-    }
     private static final class Entry {
         final String name,mod;
         final boolean accessor;
@@ -58,7 +42,7 @@ public final class Diagnostics {
         final Set<String> idle=new LinkedHashSet<>();
         /** State and subject already written, so one cause is not reported twice. */
         final Set<String> said=new HashSet<>();
-        final List<Hook> hooks=new ArrayList<>();
+        final List<MixinScan.Hook> hooks=new ArrayList<>();
         State state=State.WAITING;
         String note="";
         Entry(String name,String mod,ClassNode node){
@@ -161,12 +145,12 @@ public final class Diagnostics {
     private static void read(byte[] bytes){
         var node=new ClassNode();
         new ClassReader(bytes).accept(node,ClassReader.SKIP_CODE|ClassReader.SKIP_FRAMES);
-        var mixin=find(node.visibleAnnotations,node.invisibleAnnotations,"Lorg/spongepowered/asm/mixin/Mixin;");
+        var mixin=MixinScan.find(node.visibleAnnotations,node.invisibleAnnotations,"Lorg/spongepowered/asm/mixin/Mixin;");
         if(mixin==null)return;
         var name=node.name.replace('/','.');
         var entry=new Entry(name,CompatMixinPlugin.owner(name.substring(PACKAGE.length())),node);
-        for(Object type:list(value(mixin,"value")))entry.targets.add(((Type)type).getClassName());
-        for(Object type:list(value(mixin,"targets")))entry.targets.add(type.toString().replace('/','.'));
+        for(Object type:MixinScan.list(MixinScan.value(mixin,"value")))entry.targets.add(((Type)type).getClassName());
+        for(Object type:MixinScan.list(MixinScan.value(mixin,"targets")))entry.targets.add(type.toString().replace('/','.'));
         for(var method:node.methods){
             for(var annotations:Arrays.asList(method.visibleAnnotations,method.invisibleAnnotations)){
                 if(annotations==null)continue;
@@ -174,19 +158,19 @@ public final class Diagnostics {
                     if(!a.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/")&&
                         !a.desc.startsWith("Lcom/llamalad7/mixinextras/injector/"))continue;
                     var methods=new ArrayList<String>();
-                    for(Object target:list(value(a,"method")))methods.add(target.toString());
+                    for(Object target:MixinScan.list(MixinScan.value(a,"method")))methods.add(target.toString());
                     var points=new ArrayList<String>();
-                    for(Object at:list(value(a,"at")))if(at instanceof AnnotationNode point)points.add(at(point));
+                    for(Object at:MixinScan.list(MixinScan.value(a,"at")))if(at instanceof AnnotationNode point)points.add(at(point));
                     // Two injections can share a method and an injection point, and differ only by their slice.
                     var slices=new ArrayList<String>();
-                    for(Object slice:list(value(a,"slice")))if(slice instanceof AnnotationNode cut){
+                    for(Object slice:MixinScan.list(MixinScan.value(a,"slice")))if(slice instanceof AnnotationNode cut){
                         var text=new StringBuilder();
-                        if(value(cut,"from") instanceof AnnotationNode from)text.append("从 ").append(at(from));
-                        if(value(cut,"to") instanceof AnnotationNode to)
+                        if(MixinScan.value(cut,"from") instanceof AnnotationNode from)text.append("从 ").append(at(from));
+                        if(MixinScan.value(cut,"to") instanceof AnnotationNode to)
                             text.append(text.length()==0?"":"，").append("到 ").append(at(to));
                         if(text.length()>0)slices.add(text.toString());
                     }
-                    entry.hooks.add(new Hook(method.name,a.desc.substring(a.desc.lastIndexOf('/')+1,a.desc.length()-1),
+                    entry.hooks.add(new MixinScan.Hook(method.name,a.desc.substring(a.desc.lastIndexOf('/')+1,a.desc.length()-1),
                         methods,points,slices));
                 }
             }
@@ -194,10 +178,10 @@ public final class Diagnostics {
         entries.put(name,entry);
     }
     private static String at(AnnotationNode point){
-        var target=value(point,"target");
-        var ordinal=value(point,"ordinal");
-        var shift=value(point,"shift");
-        return value(point,"value")+(target==null?"":" "+target)
+        var target=MixinScan.value(point,"target");
+        var ordinal=MixinScan.value(point,"ordinal");
+        var shift=MixinScan.value(point,"shift");
+        return MixinScan.value(point,"value")+(target==null?"":" "+target)
             +(ordinal==null?"":" ordinal="+ordinal)
             +(shift==null?"":" shift="+constant(shift));
     }
@@ -293,23 +277,14 @@ public final class Diagnostics {
                 }
                 continue;
             }
-            if(entry.accessor&&entry.hooks.isEmpty()&&!node.interfaces.contains(entry.name.replace('.','/'))&&!merged(node,entry.name)){
+            if(entry.accessor&&entry.hooks.isEmpty()&&!node.interfaces.contains(entry.name.replace('.','/'))&&!MixinScan.merged(node,entry.name)){
                 problem(entry,State.FAILED,type,"接口没有加到目标类上\n",null);continue;
             }
-            var own=targets(node,entry.name);
             for(var hook:entry.hooks){
-                var match=match(hook,own);
-                var missing=new ArrayList<String>();
-                var present=new ArrayList<MethodNode>();
-                for(var one:match.found()){
-                    if(one.matching().isEmpty())missing.add(one.selector());
-                    else present.addAll(one.matching());
-                }
-                if(present.isEmpty()){explain(entry,hook,node,match);continue;}
-                var missed=uncalled(node,entry.name,hook,present);
-                if(missing.isEmpty()&&missed.isEmpty())continue;
-                if(missing.isEmpty()&&missed.size()==present.size()){explain(entry,hook,node,match);continue;}
-                partial(entry,hook,node,match,missing,missed);
+                var report=MixinScan.inspect(node,entry.name,hook);
+                if(report.complete())continue;
+                if(report.nothing()||report.reached()){explain(entry,hook,node,report.match());continue;}
+                partial(entry,hook,node,report);
             }
             if(entry.state==State.WAITING&&entry.done.containsAll(entry.targets)){
                 entry.state=State.APPLIED;
@@ -318,136 +293,29 @@ public final class Diagnostics {
         }
         if(changed)summary();
     }
-    /**
-     * The methods of the target a hook may name. Another mod's overwrite leaves its own merge mark on a
-     * method that is still ours to reach, so only the handlers this mixin brought are not targets.
-     */
-    private static List<MethodNode> targets(ClassNode node,String mixin){
-        var own=new ArrayList<MethodNode>();
-        for(var method:node.methods)if(!mixin.equals(origin(method)))own.add(method);
-        return own;
-    }
-    private static boolean merged(ClassNode node,String mixin){
-        for(var method:node.methods)if(mixin.equals(origin(method)))return true;
-        return false;
-    }
-    private static String origin(MethodNode method){
-        var mark=find(method.visibleAnnotations,method.invisibleAnnotations,MERGED);
-        return mark==null?null:String.valueOf(value(mark,"mixin"));
-    }
-    /** Which methods of the target a hook names. One hook can be responsible for several. */
-    private static Match match(Hook hook,List<MethodNode> own){
-        var found=new ArrayList<Found>();
-        for(var selector:hook.methods){
-            var s=selector.startsWith("L")&&selector.indexOf(';')>0&&(selector.indexOf('(')<0||selector.indexOf(';')<selector.indexOf('('))?
-                selector.substring(selector.indexOf(';')+1):selector;
-            int split=s.indexOf('(');
-            var head=split<0?s:s.substring(0,split);
-            boolean wildcard=head.endsWith("*")||head.endsWith("+")||head.endsWith("}");
-            var name=head.replaceAll("[*+]$|\\{.*}$","");
-            var matching=new ArrayList<MethodNode>();
-            var named=new ArrayList<MethodNode>();
-            for(var method:own){
-                if(wildcard?!method.name.startsWith(name):!method.name.equals(name))continue;
-                named.add(method);
-                if(split<0||method.desc.equals(s.substring(split)))matching.add(method);
-                // Mixin gives a plain name at most one method; only a wildcard may take several.
-                if(!wildcard&&!matching.isEmpty())break;
-            }
-            found.add(new Found(selector,matching,named));
-        }
-        return new Match(found);
-    }
-    /** Target methods that never reach the hook, so one hit cannot hide the rest. */
-    private static List<String> uncalled(ClassNode node,String mixin,Hook hook,List<MethodNode> targets){
-        var handlers=new HashSet<String>();
-        for(var method:node.methods)
-            if(mixin.equals(origin(method))&&(method.name.equals(hook.name)||method.name.endsWith("$"+hook.name)))
-                handlers.add(method.name+method.desc);
-        var all=new HashMap<String,MethodNode>();
-        for(var method:node.methods)all.put(method.name+method.desc,method);
-        var others=new HashSet<String>();
-        for(var method:targets)others.add(method.name+method.desc);
-        var missed=new ArrayList<String>();
-        for(var method:targets){
-            var self=method.name+method.desc;
-            others.remove(self);
-            if(handlers.isEmpty()||!reaches(node,method,handlers,all,others))missed.add(self);
-            others.add(self);
-        }
-        return missed;
-    }
-    /** A method the compiler or MixinExtras generated. The game's own methods are never a way in. */
-    private static boolean helper(MethodNode method){
-        return (method.access&Opcodes.ACC_SYNTHETIC)!=0||method.name.startsWith("lambda$")
-            ||method.name.contains("$mixinextras$")||origin(method)!=null;
-    }
-    /**
-     * MixinExtras and the compiler both move calls into helpers of the same class, so follow those. An
-     * ordinary call between two methods of the game is not a way in: a target that only reaches the hook
-     * through another target of the same injection still has nothing at its own entry.
-     */
-    private static boolean reaches(ClassNode node,MethodNode from,Set<String> handlers,Map<String,MethodNode> all,
-                                   Set<String> others){
-        var seen=new HashSet<String>();
-        var queue=new ArrayDeque<MethodNode>();
-        queue.add(from);
-        while(!queue.isEmpty()){
-            var method=queue.poll();
-            if(!seen.add(method.name+method.desc)||seen.size()>REACH)continue;
-            for(var step:method.instructions){
-                if(step instanceof MethodInsnNode call&&call.owner.equals(node.name)){
-                    if(handlers.contains(call.name+call.desc))return true;
-                    step(all,queue,others,call.name+call.desc);
-                }else if(step instanceof InvokeDynamicInsnNode dynamic){
-                    for(var value:dynamic.bsmArgs)if(value instanceof Handle handle&&handle.getOwner().equals(node.name)){
-                        if(handlers.contains(handle.getName()+handle.getDesc()))return true;
-                        step(all,queue,others,handle.getName()+handle.getDesc());
-                    }
-                }
-            }
-        }
-        return false;
-    }
-    private static void step(Map<String,MethodNode> all,Deque<MethodNode> queue,Set<String> others,String key){
-        if(others.contains(key))return;
-        var next=all.get(key);
-        if(next!=null&&helper(next))queue.add(next);
-    }
-    private static StringBuilder wanted(Hook hook,ClassNode node){
-        var detail=new StringBuilder("目标类：").append(node.name.replace('/','.')).append("\n注入：@").append(hook.kind).append(' ')
-            .append(hook.name).append("\n要找的方法：").append(String.join(", ",hook.methods)).append("\n要找的位置：")
-            .append(String.join(", ",hook.points)).append('\n');
-        if(!hook.slices.isEmpty())detail.append("限定的范围：").append(String.join("；",hook.slices)).append('\n');
+    private static StringBuilder wanted(MixinScan.Hook hook,ClassNode node){
+        var detail=new StringBuilder("目标类：").append(node.name.replace('/','.')).append("\n注入：@").append(hook.kind()).append(' ')
+            .append(hook.name()).append("\n要找的方法：").append(String.join(", ",hook.methods())).append("\n要找的位置：")
+            .append(String.join(", ",hook.points())).append('\n');
+        if(!hook.slices().isEmpty())detail.append("限定的范围：").append(String.join("；",hook.slices())).append('\n');
         return detail;
     }
-    private static void partial(Entry entry,Hook hook,ClassNode node,Match match,List<String> missing,List<String> missed){
-        // Count what the hook declared, not what was found: a selector whose method is gone counts too.
-        int lost=missing.size();
-        for(var one:match.found()){
-            if(one.matching().isEmpty())continue;
-            boolean any=false;
-            for(var method:one.matching())if(!missed.contains(method.name+method.desc)){any=true;break;}
-            if(!any)lost++;
-        }
-        int declared=match.found().size();
-        var detail=wanted(hook,node).append("命中 ").append(declared-lost).append(" / ").append(declared)
-            .append(" 个声明，没有命中的是：\n");
-        for(var name:missing)detail.append("  ").append(name).append("（目标方法不存在）\n");
-        for(var name:missed)detail.append("  ").append(name).append('\n');
-        var names=new ArrayList<String>(missing);
-        names.addAll(missed);
-        problem(entry,State.PARTIAL,hook.name+"（"+String.join(", ",names)+"）",detail.toString(),null);
+    private static void partial(Entry entry,MixinScan.Hook hook,ClassNode node,MixinScan.Report report){
+        var detail=wanted(hook,node).append("命中 ").append(report.declared()-report.lost()).append(" / ")
+            .append(report.declared()).append(" 个声明，没有命中的是：\n");
+        for(var name:report.missing())detail.append("  ").append(name).append("（目标方法不存在）\n");
+        for(var name:report.missed())detail.append("  ").append(name).append('\n');
+        problem(entry,State.PARTIAL,hook.name()+"（"+String.join(", ",report.names())+"）",detail.toString(),null);
     }
-    private static void explain(Entry entry,Hook hook,ClassNode node,Match match){
-        var own=targets(node,entry.name);
+    private static void explain(Entry entry,MixinScan.Hook hook,ClassNode node,MixinScan.Match match){
+        var own=MixinScan.targets(node,entry.name);
         var matching=match.matching();
         var named=match.named();
         var detail=wanted(hook,node);
         boolean fields=false;
         // The deciding condition is often a field in the slice, not in the injection point itself.
-        for(var point:hook.points)if(point.startsWith("FIELD"))fields=true;
-        for(var slice:hook.slices)if(slice.contains("FIELD"))fields=true;
+        for(var point:hook.points())if(point.startsWith("FIELD"))fields=true;
+        for(var slice:hook.slices())if(slice.contains("FIELD"))fields=true;
         if(matching.isEmpty()){
             detail.append(named.isEmpty()?"目标类现有的方法：\n":"方法名还在，参数或返回值变了：\n");
             int count=0;
@@ -470,7 +338,7 @@ public final class Diagnostics {
                 detail.append("  L").append(access.owner).append(';').append(access.name).append(':').append(access.desc).append('\n');
             }
         }
-        problem(entry,matching.isEmpty()?State.METHOD:State.POINT,hook.name,detail.toString(),null);
+        problem(entry,matching.isEmpty()?State.METHOD:State.POINT,hook.name(),detail.toString(),null);
     }
 
     private static synchronized void error(IMixinInfo info,String target,Throwable error){
@@ -554,17 +422,6 @@ public final class Diagnostics {
         catch(IOException e){warn("Could not write the summary",e);}
     }
 
-    private static List<?> list(Object value){return value==null?List.of():value instanceof List<?> all?all:List.of(value);}
-    private static Object value(AnnotationNode annotation,String key){
-        if(annotation.values!=null)for(int i=0;i<annotation.values.size();i+=2)
-            if(annotation.values.get(i).equals(key))return annotation.values.get(i+1);
-        return null;
-    }
-    private static AnnotationNode find(List<AnnotationNode> visible,List<AnnotationNode> invisible,String type){
-        for(var annotations:Arrays.asList(visible,invisible))if(annotations!=null)
-            for(var annotation:annotations)if(annotation.desc.equals(type))return annotation;
-        return null;
-    }
 
     /** Created by Mixin from its name. It only watches and keeps the decision of the config. */
     public static final class Errors implements IMixinErrorHandler {
