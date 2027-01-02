@@ -48,8 +48,15 @@ final class MixinScan {
         return mark==null?null:String.valueOf(value(mark,"mixin"));
     }
     /** What one hook achieved in one target class. */
-    record Report(Match match,List<String> missing,List<MethodNode> present,List<String> missed){
-        int declared(){return match.found().size();}
+    /**
+     * @param elsewhere selectors the refmap gave for one of the mixin's other target classes. A mixin
+     *                  over several classes has one name per class for the same method, and the whole
+     *                  list reaches every class, so a name absent here says nothing about this target.
+     */
+    record Report(Match match,List<String> missing,List<MethodNode> present,List<String> missed,
+                  List<String> elsewhere){
+        /** Selectors this target was expected to carry. */
+        int declared(){return match.found().size()-elsewhere.size();}
         boolean nothing(){return present.isEmpty();}
         boolean complete(){return missing.isEmpty()&&missed.isEmpty();}
         /** Every method a selector found was missed, and no selector came up empty. */
@@ -71,17 +78,25 @@ final class MixinScan {
             return all;
         }
     }
-    /** Judge one hook against a target class the game has loaded. */
-    static Report inspect(ClassNode node,String mixin,Hook hook){
+    /**
+     * Judge one hook against a target class the game has loaded. With more than one target class, a
+     * selector that names nothing here is taken to be the refmap's name for one of the others, as long
+     * as this class carries the hook at all: that is what tells a remapped name from a method that went.
+     */
+    static Report inspect(ClassNode node,String mixin,Hook hook,int targetClasses){
         var match=match(hook,targets(node,mixin));
         var missing=new ArrayList<String>();
+        var elsewhere=new ArrayList<String>();
         var present=new ArrayList<MethodNode>();
         for(var one:match.found()){
-            if(one.matching().isEmpty())missing.add(one.selector());
-            else present.addAll(one.matching());
+            if(!one.matching().isEmpty()){present.addAll(one.matching());continue;}
+            // A name with no method of that name at all, in a mixin that spans classes, is another's.
+            if(targetClasses>1&&one.named().isEmpty())elsewhere.add(one.selector());
+            else missing.add(one.selector());
         }
+        if(present.isEmpty())elsewhere.clear();
         var missed=present.isEmpty()?List.<String>of():uncalled(node,mixin,hook,present);
-        return new Report(match,missing,present,missed);
+        return new Report(match,missing,present,missed,elsewhere);
     }
     /** Which methods of the target a hook names. One hook can be responsible for several. */
     static Match match(Hook hook,List<MethodNode> own){

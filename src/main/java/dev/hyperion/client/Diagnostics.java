@@ -282,7 +282,7 @@ public final class Diagnostics {
                 problem(entry,State.FAILED,type,"接口没有加到目标类上\n",null);continue;
             }
             for(var hook:entry.hooks){
-                var report=MixinScan.inspect(node,entry.name,hook);
+                var report=MixinScan.inspect(node,entry.name,hook,entry.targets.size());
                 if(report.complete())continue;
                 if(report.nothing()||report.reached()){explain(entry,hook,node,report.match());continue;}
                 partial(entry,hook,node,report);

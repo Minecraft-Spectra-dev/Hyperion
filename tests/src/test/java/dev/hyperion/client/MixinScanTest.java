@@ -58,7 +58,7 @@ class MixinScanTest {
             if(name.equals("renderChat"))continue;
             calls(method(node,name,"()V"),"hyperion$private","()V");
         }
-        var report=MixinScan.inspect(node,MIXIN,hook);
+        var report=MixinScan.inspect(node,MIXIN,hook,1);
         assertFalse(report.complete(),"a declaration is missing, so this is not a clean hit");
         assertEquals(5,report.declared());
         assertEquals(1,report.lost(),"only renderChat is lost");
@@ -77,7 +77,7 @@ class MixinScanTest {
         calls(method(node,"startDestroyBlock","()V"),"hyperion$guard","()V");
         // The game's own call, on the branch that switches target. No injection of ours rides on it.
         calls(method(node,"continueDestroyBlock","()V"),"startDestroyBlock","()V");
-        var report=MixinScan.inspect(node,MIXIN,hook);
+        var report=MixinScan.inspect(node,MIXIN,hook,1);
         assertFalse(report.complete(),"continueDestroyBlock has no guard of its own");
         assertEquals(List.of("continueDestroyBlock()V"),report.missed());
         assertEquals(1,report.lost());
@@ -92,7 +92,7 @@ class MixinScanTest {
         node.methods.add(bridge);
         calls(bridge,"hyperion$guard","()V");
         calls(method(node,"renderHearts","()V"),"lambda$render$0","()V");
-        assertTrue(MixinScan.inspect(node,MIXIN,hook).complete());
+        assertTrue(MixinScan.inspect(node,MIXIN,hook,1).complete());
     }
 
     /**
@@ -106,7 +106,7 @@ class MixinScanTest {
         var render=handler(node,"render","some.other.mod.mixin.BoxStyleMixin");
         render.name="render";
         calls(render,"hyperion$plate","()V");
-        var report=MixinScan.inspect(node,MIXIN,hook);
+        var report=MixinScan.inspect(node,MIXIN,hook,1);
         assertTrue(report.complete(),"the overwritten method carries our injection");
         assertFalse(report.nothing(),"it must not be reported as a missing target method");
     }
@@ -118,7 +118,47 @@ class MixinScanTest {
         handler(node,"hyperion$offset",MIXIN);
         calls(method(node,"getHudOffsetForPotions","()I"),"hyperion$offset","()V");
         method(node,"getHudOffsetForPotions","(Z)I");
-        assertTrue(MixinScan.inspect(node,MIXIN,hook).complete(),"the overload is not declared");
+        assertTrue(MixinScan.inspect(node,MIXIN,hook,1).complete(),"the overload is not declared");
+    }
+
+    /**
+     * One selector over two target classes. The refmap holds a name per class and hands the whole list
+     * to each, so the name meant for the other class must not count against this one: one of one, hit.
+     */
+    @Test void aNameTheRefmapGaveAnotherClassIsNotMissing(){
+        var node=target();
+        // What the refmap makes of method="getBounds" when the mixin spans two render states.
+        var hook=hook("hyperion$bounds","method_71526","method_71527");
+        handler(node,"hyperion$bounds",MIXIN);
+        calls(method(node,"method_71526","()V"),"hyperion$bounds","()V");
+        var report=MixinScan.inspect(node,MIXIN,hook,2);
+        assertTrue(report.complete(),"this class carries the injection on the name that is its own");
+        assertEquals(1,report.declared(),"the other class's name is not a declaration here");
+        assertEquals(0,report.lost());
+    }
+
+    /** The same shape with one target class is a method that went: it still counts against the hook. */
+    @Test void withOneTargetClassAMissingNameStillCounts(){
+        var node=target();
+        var hook=hook("hyperion$bounds","renderHearts","renderChat");
+        handler(node,"hyperion$bounds",MIXIN);
+        calls(method(node,"renderHearts","()V"),"hyperion$bounds","()V");
+        var report=MixinScan.inspect(node,MIXIN,hook,1);
+        assertFalse(report.complete());
+        assertEquals(2,report.declared());
+        assertEquals(List.of("renderChat"),report.missing());
+    }
+
+    /** Across classes too, a target that is there but unreached is a real miss, not a remapped name. */
+    @Test void acrossClassesAnUnreachedTargetIsStillAMiss(){
+        var node=target();
+        var hook=hook("hyperion$bounds","method_71526","method_71527");
+        handler(node,"hyperion$bounds",MIXIN);
+        calls(method(node,"method_71526","()V"),"hyperion$bounds","()V");
+        method(node,"method_71527","()V");   // 本类确有此方法，却没有注入
+        var report=MixinScan.inspect(node,MIXIN,hook,2);
+        assertFalse(report.complete(),"a method that is here and unreached is a miss");
+        assertEquals(List.of("method_71527()V"),report.missed());
     }
 
     /** Nothing of the kind the hook names: the target method is gone for good. */
@@ -127,7 +167,7 @@ class MixinScanTest {
         var hook=hook("hyperion$plate","update");
         handler(node,"hyperion$plate",MIXIN);
         method(node,"render","()V");
-        var report=MixinScan.inspect(node,MIXIN,hook);
+        var report=MixinScan.inspect(node,MIXIN,hook,1);
         assertTrue(report.nothing());
         assertEquals(List.of("update"),report.missing());
     }
