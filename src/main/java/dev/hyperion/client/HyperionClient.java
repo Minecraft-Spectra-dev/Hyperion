@@ -37,6 +37,8 @@ public final class HyperionClient implements ClientModInitializer {
     /** Only screenshots are cleaned; the screen itself stays complete. */
     static boolean shotOnly(){return privateMode()&&preferences.enabled("privacy_shot");}
     public static boolean hiding(){return privateMode()&&(!shotOnly()||ShotPrivacy.shooting());}
+    /** The home preview stands in for the title screen: nothing of the world may draw over it. */
+    public static boolean previewingMenu(){return LayoutScreen.previewingMenu();}
     /** Other mods leave room for the game's effect icons whenever the player has effects, shown or not. */
     /** Whether the top right corner is free of effect icons. */
     public static boolean noEffectIcons(){

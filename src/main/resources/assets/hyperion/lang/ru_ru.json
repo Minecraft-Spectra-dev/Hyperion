@@ -493,6 +493,7 @@
   "hyperion.layout.hotbar": "Панель быстрого доступа",
   "hyperion.layout.detail_durability": "Прочность Detail Armor Bar",
   "hyperion.layout.detail_armor": "Броня Detail Armor Bar",
+  "hyperion.layout.detail_old": "Hyperion не может редактировать расположение в этой версии Detail Armor Bar",
   "hyperion.layout.auto": "Авто",
   "hyperion.layout.game.spectator_menu": "Меню наблюдателя",
   "hyperion.layout.game.spectator_tooltip": "Подсказка наблюдателя",

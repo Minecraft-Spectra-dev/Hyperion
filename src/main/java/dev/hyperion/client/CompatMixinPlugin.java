@@ -19,7 +19,12 @@ public final class CompatMixinPlugin implements IMixinConfigPlugin {
             );
         }
         if(malilib)return loader.isModLoaded("malilib")?List.of("EffectOffsetMixin"):List.of();
-        if(jade)return loader.isModLoaded("jade")?List.of("JadeTagAccess","JadeStyleMixin","JadeBoxMixin","JadeRectAccess"):List.of();
+        if(jade)return loader.isModLoaded("jade")?List.of("JadeTagAccess","JadeStyleMixin","JadeBoxMixin","JadeRectAccess"
+            //#if MC<1_20_02
+            // Jade 11 draws the main background outside any BoxStyle.
+            //$$ ,"JadeMainBoxMixin"
+            //#endif
+        ):List.of();
         if(loader.isModLoaded("xaerominimap"))mixins.addAll(List.of("MapPositionMixin","MapLabelsMixin",
             //#if MC>=1_21_06
             "MapPrivacyMixin","WaypointPrivacyMixin","MapEffectsMixin","MiniTextureMixin","MiniFrameMixin","MiniTextMixin"));

@@ -6,6 +6,8 @@ import java.util.*;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 //#endif
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.VersionParsingException;
+import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 import net.minecraft.client.Minecraft;
 //#if MC>=26_01_00
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -32,7 +34,9 @@ final class DetailArmor {
     //#endif
     /** The mod's own editor goes up to 300%. */
     static final int LIMIT=300;
-    private static boolean unavailable=!FabricLoader.getInstance().isModLoaded("detailabreconst");
+    private static final boolean installed=FabricLoader.getInstance().isModLoaded("detailabreconst");
+    private static boolean unavailable=!installed;
+    private static boolean outdated;
     private static Api api;
     private DetailArmor(){}
 
@@ -86,11 +90,38 @@ final class DetailArmor {
             if(api==null)api=Api.load();
             return action.run(api);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError e){
-            unavailable=true;HyperionClient.report(e);
+            unavailable=true;
+            if(api==null&&installed&&expected(e))outdated=true;
+            else HyperionClient.report(e);
             return fallback;
         }
     }
+    /**
+     * Two reasons to step aside without a word: the mod is older than the placements, or EclipseUI, which
+     * holds them, is not installed. Anything else means the mod moved and we want to read about it.
+     */
+    private static boolean expected(Throwable e){
+        if(!placeable())return true;
+        if(!(e instanceof ClassNotFoundException||e instanceof NoClassDefFoundError))return false;
+        return String.valueOf(e.getMessage()).replace('/','.').startsWith("dev.eclipseui.");
+    }
+    /** Detail Armor Bar 5.5 brought the placements this reads. */
+    private static boolean placeable(){
+        var mod=FabricLoader.getInstance().getModContainer("detailabreconst");
+        if(mod.isEmpty())return false;
+        try{
+            return VersionPredicate.parse(">=5.5.0-").test(mod.get().getMetadata().getVersion());
+        }catch(VersionParsingException parsing){
+            // An unreadable version says nothing about the placements, so let a failure speak for itself.
+            return true;
+        }
+    }
 
+    /** Installed, but too old to place its HUD: Detail Armor Bar 5.5 and EclipseUI brought that. */
+    static boolean outdated(){
+        if(installed&&!unavailable)placements();
+        return outdated;
+    }
     /** Which of ours an element of the HUD is, or null. */
     //#if MC>=1_21_11
     static String key(Identifier layer){

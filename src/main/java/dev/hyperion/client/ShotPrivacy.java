@@ -102,6 +102,9 @@ public final class ShotPrivacy {
     }
     /** Toasts stay readable, as one of them explains why F3 is blocked. */
     public static void toasts(Runnable draw){
+        // The home preview stands in for the title screen, so nothing of the world may draw over it.
+        // Only the drawing is skipped: a toast raised here still runs out its own time.
+        if(LayoutScreen.previewingMenu())return;
         //#if MC<1_21_06
         //$$ if(shooting)return;
         //#endif
@@ -185,6 +188,7 @@ public final class ShotPrivacy {
     /** Called for every element of every frame, which also proves that the filter is in place. */
     public static boolean blocked(Identifier root,Identifier layer){
         gate=true;
+        if(LayoutScreen.previewingMenu())return true;
         if(!hidesHud()||masking&&OWN.equals(layer))return false;
         return !(root.equals(layer)&&KEPT.contains(root));
     }
@@ -193,6 +197,7 @@ public final class ShotPrivacy {
     //$$ /** Called for every element of every frame, which also proves that the filter is in place. */
     //$$ public static boolean blocked(ResourceLocation root,ResourceLocation layer){
         //$$ gate=true;
+        //$$ if(LayoutScreen.previewingMenu())return true;
         //$$ if(!hidesHud()||masking&&OWN.equals(layer))return false;
         //$$ return !(root.equals(layer)&&KEPT.contains(root));
     //$$ }

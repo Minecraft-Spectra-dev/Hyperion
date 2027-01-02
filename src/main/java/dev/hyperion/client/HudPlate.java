@@ -92,8 +92,31 @@ public final class HudPlate {
     //#else
     //$$ public static boolean jade(GuiGraphics g,ResourceLocation tag,float x,float y,float w,float h,float alpha){
     //#endif
+        return ROOT.equals(tag)&&plate(g,x,y,w,h,alpha);
+    }
+    //#if MC<1_20_02
+    /**
+     * Jade 11 has no tag on the main background: it draws that one straight from the overlay, so the
+     * caller has already established which box this is.
+     */
+    //$$ public static boolean jadeMain(GuiGraphics g,float x,float y,float w,float h,float alpha){
+        //$$ jadeFade=alpha;
+        //$$ return plate(g,x,y,w,h,alpha);
+    //$$ }
+    /**
+     * Jade 11 passes the fade only to the main background, which it draws before the child boxes of
+     * the same frame; their own render has no alpha to offer, so they read the value left here.
+     */
+    //$$ private static float jadeFade=1f;
+    //$$ public static float jadeFade(){return jadeFade;}
+    //#endif
+    //#if MC>=26_01_00
+    private static boolean plate(GuiGraphicsExtractor g,float x,float y,float w,float h,float alpha){
+    //#else
+    //$$ private static boolean plate(GuiGraphics g,float x,float y,float w,float h,float alpha){
+    //#endif
         var a=HyperionClient.preferences;
-        if(a==null||!ROOT.equals(tag)||!a.enabled("jade_style")||w<=0||h<=0)return false;
+        if(a==null||!a.enabled("jade_style")||w<=0||h<=0)return false;
         var mc=Minecraft.getInstance();
         //#if MC>=1_21_06
         var m=g.pose();

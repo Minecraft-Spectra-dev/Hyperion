@@ -987,6 +987,7 @@
   "hyperion.layout.hotbar": "快捷栏与状态",
   "hyperion.layout.detail_durability": "Detail Armor Bar 耐久",
   "hyperion.layout.detail_armor": "Detail Armor Bar 护甲条",
+  "hyperion.layout.detail_old": "Hyperion 暂不支持编辑此版本的 Detail Armor Bar 布局",
   "hyperion.layout.auto": "自动",
   "hyperion.layout.game.spectator_menu": "旁观菜单",
   "hyperion.layout.game.spectator_tooltip": "旁观提示",

@@ -23,6 +23,8 @@ abstract class PrivacyDebugMixin {
     //$$ @Inject(method="render",at=@At("HEAD"),cancellable=true)
     //$$ private void hyperion$privacy(GuiGraphics graphics,CallbackInfo ci){
     //#endif
-        if(HyperionClient.hiding())ci.cancel();
+        // The home preview stands in for the title screen, so the world's debug lines must not show
+        // through it. The player's own F3 state is left alone and comes back when the preview closes.
+        if(HyperionClient.hiding()||HyperionClient.previewingMenu())ci.cancel();
     }
 }

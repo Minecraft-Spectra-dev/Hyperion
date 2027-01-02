@@ -48,11 +48,75 @@ final class ModScreens {
     private static final String MOD_MENU="com.terraformersmc.modmenu.ModMenu";
     /** Whether Mod Menu has a config screen for a mod id. It leaves out those hidden in its own settings. */
     static Predicate<String> configurable() throws ReflectiveOperationException {
-        var check=type(MOD_MENU).getMethod("hasConfigScreen",String.class);
+        java.lang.reflect.Method check;
+        try{check=type(MOD_MENU).getMethod("hasConfigScreen",String.class);}
+        catch(NoSuchMethodException e){return factories();}
         return id->{
             try{return (boolean)check.invoke(null,id);}
             catch(ReflectiveOperationException e){throw new IllegalStateException("Mod Menu config of "+id,e);}
         };
+    }
+    /**
+     * Mod Menu 7 to 10 has no hasConfigScreen, so read its own factories. Three cases would otherwise
+     * put an entry in the list that opens nothing: a mod hidden in Mod Menu's own settings, a mod that
+     * only inherited the API's default factory, and, on 9.2.0 and 10.0.0, a factory another mod
+     * provides, which Mod Menu folds into its main table no earlier than the first getConfigScreen.
+     */
+    private static Predicate<String> factories() throws ReflectiveOperationException {
+        var type=type(MOD_MENU);
+        var ready=type.getDeclaredField("configScreenFactories");
+        ready.setAccessible(true);
+        java.lang.reflect.Field waiting=null;
+        // Mod Menu 7 and 8 keep factories from other mods aside until the first screen is opened.
+        try{waiting=type.getDeclaredField("delayedScreenFactoryProviders");waiting.setAccessible(true);}
+        catch(NoSuchFieldException ignored){}
+        java.lang.reflect.Field apis=null;
+        java.lang.reflect.Method provided=null;
+        // 9.2.0 and 10.0.0 hold the same factories behind the API implementations instead.
+        try{
+            apis=type.getDeclaredField("apiImplementations");
+            apis.setAccessible(true);
+            provided=type("com.terraformersmc.modmenu.api.ModMenuApi").getMethod("getProvidedConfigScreenFactories");
+        }catch(NoSuchFieldException|NoSuchMethodException ignored){apis=null;}
+        var hidden=hiddenConfigs();
+        var delayed=waiting;
+        var implementations=apis;
+        var supply=provided;
+        return id->{
+            try{
+                if(hidden.contains(id))return false;
+                var own=((Map<?,?>)ready.get(null)).get(id);
+                if(own!=null&&!placeholder(own))return true;
+                if(delayed!=null)for(Object group:(java.util.List<?>)delayed.get(null)){
+                    var factory=((Map<?,?>)group).get(id);
+                    if(factory!=null&&!placeholder(factory))return true;
+                }
+                if(implementations!=null)for(Object api:(java.util.List<?>)implementations.get(null)){
+                    var group=(Map<?,?>)supply.invoke(api);
+                    if(group==null)continue;
+                    var factory=group.get(id);
+                    if(factory!=null&&!placeholder(factory))return true;
+                }
+                return false;
+            }catch(ReflectiveOperationException e){throw new IllegalStateException("Mod Menu config of "+id,e);}
+        };
+    }
+    /** Mod ids the player hid in Mod Menu's own settings; their entries open nothing. */
+    private static java.util.Set<?> hiddenConfigs(){
+        try{
+            var option=type("com.terraformersmc.modmenu.config.ModMenuConfig").getField("HIDDEN_CONFIGS").get(null);
+            var value=option.getClass().getMethod("getValue").invoke(option);
+            if(value instanceof java.util.Set<?> set)return set;
+        }catch(ReflectiveOperationException|RuntimeException ignored){}
+        return java.util.Set.of();
+    }
+    /**
+     * Whether this is the API's own default factory, which every implementation inherits and which
+     * always returns null. Its lambda is declared on the interface, not on the mod that supplied it.
+     */
+    private static boolean placeholder(Object factory){
+        var name=factory.getClass().getName();
+        return name.startsWith("com.terraformersmc.modmenu.api.ModMenuApi$$Lambda");
     }
     static Catalog.Action config(String id) throws ReflectiveOperationException {
         var create=type(MOD_MENU).getMethod("getConfigScreen",String.class,Screen.class);

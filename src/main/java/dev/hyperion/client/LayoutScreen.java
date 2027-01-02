@@ -21,6 +21,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 //$$ import org.lwjgl.glfw.GLFW;
 //$$ import net.minecraft.client.gui.GuiGraphics;
 //#endif
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 //#if MC>=1_21_09
 import net.minecraft.client.input.*;
@@ -82,6 +83,16 @@ final class LayoutScreen extends ClientScreen {
     private Thread importing;
     private final Map<String,Object> foreignBefore;
     private static final String[] tips={"panel.cancel","layout.undo","layout.reset","layout.snap","layout.shrink","layout.grow","layout.commit"};
+
+    /** The home preview shows the title screen, so the world's HUD must not draw over it. */
+    static boolean previewingMenu(){
+        var mc=Minecraft.getInstance();
+        //#if MC>=26_02_00
+        return mc.gui.screen() instanceof LayoutScreen editor&&editor.draft.menu;
+        //#else
+        //$$ return mc.screen instanceof LayoutScreen editor&&editor.draft.menu;
+        //#endif
+    }
 
     LayoutScreen(Screen parent,InfoHud hud){
         this(parent,hud,false);
@@ -346,7 +357,8 @@ final class LayoutScreen extends ClientScreen {
         //#else
         //$$ firstLayer=dev.hyperion.client.Java17.clamp(firstLayer,0,total-rows);
         //#endif
-        float x=(w-LIST_WIDTH)/2,y=listTop(),height=rows*ROW+60;
+        boolean note=DetailArmor.outdated();
+        float x=(w-LIST_WIDTH)/2,y=listTop(),height=rows*ROW+60+(note?26:0);
         int hover=rowAt(mx,my);
         c.line(0,0,w,h,0x000000,.48f);
         c.sliced("hudBg",x,y,LIST_WIDTH,height,9,0x181818,.985f);
@@ -378,6 +390,12 @@ final class LayoutScreen extends ClientScreen {
             }:sample?"layers":"layout",x+26,cy,17,active?accent:thirdParty&&capture==HudPreview.CaptureState.MEASURED?WARM:SUB);
             c.bounded(title(key),x+44,cy,15,true,BODY,room);
             c.right(tail,x+LIST_WIDTH-24,cy,14,false,thirdParty?(capture==HudPreview.CaptureState.MEASURED?WARM:accent):sample?accent:SUB);
+        }
+        // Detail Armor Bar keeps its own places, so an unsupported version leaves the list short without a word.
+        if(note){
+            float ny=y+48+rows*ROW+13;
+            c.icon("info",x+26,ny,15,WARM);
+            c.bounded(UiLang.tr("layout.detail_old"),x+44,ny,13,false,WARM,LIST_WIDTH-70);
         }
         if(total>rows)c.verticalRail(x+LIST_WIDTH-7,y+48+rows*ROW*firstLayer/(float)total,3,rows*rows*ROW/(float)total,WHITE,.5f);
     }
