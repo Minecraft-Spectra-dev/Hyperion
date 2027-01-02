@@ -102,6 +102,9 @@ public final class ShotPrivacy {
     }
     /** Toasts stay readable, as one of them explains why F3 is blocked. */
     public static void toasts(Runnable draw){
+        // The home preview stands in for the title screen, so nothing of the world may draw over it.
+        // Only the drawing is skipped: a toast raised here still runs out its own time.
+        if(LayoutScreen.previewingMenu())return;
         //#if MC<1_21_06
         //$$ if(shooting)return;
         //#endif
