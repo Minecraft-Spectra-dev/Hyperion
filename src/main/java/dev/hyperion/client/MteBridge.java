@@ -93,9 +93,10 @@ public final class MteBridge {
         //#endif
     }
     static boolean available(){return !failed;}
+    /** The engine is built in, so a failure here is ours, not a call into the separate Modern UI. */
     static void report(Throwable error){
         if(error instanceof TextLayoutEngine.UnsupportedRun)return;
-        if(!failed)HyperionClient.reportIntegration("modernui",error);
+        if(!failed)HyperionClient.report(error);
         failed=true;
     }
 
