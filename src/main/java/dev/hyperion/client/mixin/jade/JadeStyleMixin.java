@@ -43,7 +43,7 @@ abstract class JadeStyleMixin {
     //$$ @Shadow private ResourceLocation tag;
     //$$ @Inject(method="render(Lnet/minecraft/client/gui/GuiGraphics;FFFF)V",at=@At("HEAD"),cancellable=true,require=0)
     //$$ private void hyperion$plate(GuiGraphics graphics,float x,float y,float width,float height,CallbackInfo ci){
-        //$$ if(HudPlate.jade(graphics,tag,x,y,width,height,1f))ci.cancel();
+        //$$ if(HudPlate.jade(graphics,tag,x,y,width,height,HudPlate.jadeFade()))ci.cancel();
     //$$ }
     //#endif
 }
