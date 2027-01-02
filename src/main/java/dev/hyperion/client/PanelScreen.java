@@ -962,7 +962,7 @@ public final class PanelScreen extends PanelPage {
         try{catalog.entries.get(item).action().open(this);}
         catch(ReflectiveOperationException|LinkageError|RuntimeException e){
             feedback(UiLang.tr("panel.failed"),true);
-            HyperionClient.report(e);
+            if(!(e instanceof Catalog.Reported))HyperionClient.report(e);
         }
     }
     private void bind(Item item,InputConstants.Key key){bind(item,key,0);}
