@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.extensibility.*;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import org.spongepowered.asm.mixin.transformer.ext.*;
+import org.spongepowered.asm.service.MixinService;
 import org.slf4j.*;
 
 /**
@@ -398,6 +399,29 @@ public final class Diagnostics {
         error.printStackTrace(new PrintWriter(text,true));
         try{Files.writeString(folder.resolve(file),title+"\n\n"+detail+"\n堆栈：\n"+text);return file;}
         catch(IOException e){warn("Could not write {}",file,e);return null;}
+    }
+    /**
+     * A target that another mod loaded before the mixins were prepared never reaches export, so the entry
+     * would sit on "waiting" for good. Once the game is up, ask the class tracker which of them are in.
+     */
+    static synchronized void settle(){
+        if(!started)return;
+        try{
+            var tracker=MixinService.getService().getClassTracker();
+            if(tracker==null)return;
+            boolean changed=false;
+            for(var entry:entries.values()){
+                if(entry.state!=State.WAITING)continue;
+                for(var target:entry.targets){
+                    if(entry.done.contains(target)||pairs.contains(entry.name+" "+target)
+                        ||!tracker.isClassLoaded(target))continue;
+                    entry.state=State.IDLE;
+                    entry.idle.add(target);
+                    changed=true;
+                }
+            }
+            if(changed)summary();
+        }catch(RuntimeException|LinkageError e){warn("Could not settle the diagnosis",e);}
     }
     private static void summary(){
         if(folder==null)return;

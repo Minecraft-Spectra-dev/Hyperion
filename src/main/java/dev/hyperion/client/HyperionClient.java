@@ -83,6 +83,7 @@ public final class HyperionClient implements ClientModInitializer {
             zoom=registerKey("zoom",InputConstants.UNKNOWN.getValue());
         ClientLifecycleEvents.CLIENT_STARTED.register(mc->{
             try{preferences.migrateOptions();}catch(java.io.IOException|RuntimeException e){report(e);}
+            Diagnostics.settle();
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc->MenuBackdrop.invalidate());
         ClientTickEvents.END_CLIENT_TICK.register(mc->{
