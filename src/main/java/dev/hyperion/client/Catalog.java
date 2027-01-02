@@ -37,9 +37,24 @@ final class Catalog {
         if(!FabricLoader.getInstance().isModLoaded(id))return false;
         try{
             var action=resolver.get();
-            if(action!=null){shortcut(group,key,name,hint,icon,color,action);return true;}
+            if(action!=null){shortcut(group,key,name,hint,icon,color,guard(id,action));return true;}
         }catch(ReflectiveOperationException|LinkageError|RuntimeException e){HyperionClient.reportIntegration(id,e);}
         return false;
+    }
+    /** A third-party entry runs when it is clicked, so keep the mod it belongs to for that moment. */
+    private static Action guard(String id,Action action){
+        return parent->{
+            try{
+                action.open(parent);
+            }catch(ReflectiveOperationException|LinkageError|RuntimeException e){
+                HyperionClient.reportIntegration(id,e);
+                throw new Reported(e);
+            }
+        };
+    }
+    /** Already written against the mod it came from, so the panel only has to say it failed. */
+    static final class Reported extends RuntimeException {
+        Reported(Throwable cause){super(cause);}
     }
     static String aliases(String id){
         return switch(id){
